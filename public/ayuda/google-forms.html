@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exam Monitor</title>
+  <link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    .guide ol { margin: 0; padding-left: 1.4em; }
+    .guide li + li { margin-top: 8px; }
+    .guide .lead { font-size: 1.0625rem; }
+    .note { padding: 10px 14px; border-radius: var(--r-md); font-size: .9375rem; }
+    .note.tip { background: var(--pen-soft); }
+    .note.warn { background: var(--warn-soft); color: var(--warn); }
+    .guide-actions { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+    @media print {
+      body { background: none; }
+      .topbar .row, .guide-actions { display: none !important; }
+      .page { padding: 0; max-width: none; }
+      .sheet { box-shadow: none; border: 0; padding: 0; break-inside: avoid; }
+      .sheet + .sheet { margin-top: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page guide">
+    <header class="topbar">
+      <a class="brand" href="../profesor/"><img src="../icons/icon.svg" alt=""> <span data-i18n="app.name">Exam Monitor</span></a>
+      <div class="row"><div class="lang-switch"></div></div>
+    </header>
+    <section class="sheet stack">
+      <h1 data-i18n="guide.title"></h1>
+      <p class="lead" data-i18n="guide.intro"></p>
+      <div class="guide-actions">
+        <button type="button" class="btn-quiet" id="btn-print" data-i18n="guide.print"></button>
+      </div>
+    </section>
+    <section class="sheet stack">
+      <h2 data-i18n="guide.s1"></h2>
+      <ol>
+        <li data-i18n="guide.s1a"></li>
+        <li data-i18n="guide.s1b"></li>
+        <li data-i18n="guide.s1c"></li>
+        <li data-i18n="guide.s1d"></li>
+        <li data-i18n="guide.s1e"></li>
+      </ol>
+      <p class="note tip" data-i18n="guide.tip1"></p>
+    </section>
+    <section class="sheet stack">
+      <h2 data-i18n="guide.s2"></h2>
+      <ol>
+        <li data-i18n="guide.s2a"></li>
+        <li data-i18n="guide.s2b"></li>
+        <li data-i18n="guide.s2c"></li>
+        <li data-i18n="guide.s2d"></li>
+      </ol>
+      <p class="note warn" data-i18n="guide.warn2"></p>
+    </section>
+    <section class="sheet stack">
+      <h2 data-i18n="guide.s3"></h2>
+      <ol>
+        <li data-i18n="guide.s3a"></li>
+        <li data-i18n="guide.s3b"></li>
+        <li data-i18n="guide.s3c"></li>
+      </ol>
+      <p class="note tip" data-i18n="guide.tip3"></p>
+    </section>
+    <section class="sheet stack">
+      <h2 data-i18n="guide.s4"></h2>
+      <ol>
+        <li data-i18n="guide.s4a"></li>
+        <li data-i18n="guide.s4b"></li>
+        <li data-i18n="guide.s4c"></li>
+        <li data-i18n="guide.s4d"></li>
+      </ol>
+    </section>
+    <section class="sheet stack">
+      <h2 data-i18n="guide.s5"></h2>
+      <ol>
+        <li data-i18n="guide.s5a"></li>
+        <li data-i18n="guide.s5b"></li>
+        <li data-i18n="guide.s5c"></li>
+      </ol>
+    </section>
+    <section class="sheet stack">
+      <h2 data-i18n="guide.s6"></h2>
+      <ol>
+        <li data-i18n="guide.s6a"></li>
+        <li data-i18n="guide.s6b"></li>
+      </ol>
+    </section>
+    <section class="sheet stack">
+      <h2 data-i18n="guide.notes"></h2>
+      <ul>
+        <li data-i18n="guide.n1"></li>
+        <li data-i18n="guide.n2"></li>
+        <li data-i18n="guide.n3"></li>
+        <li data-i18n="guide.n4"></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="site-footer"></footer>
+  <script type="module" src="guia.js"></script>
+</body>
+</html>

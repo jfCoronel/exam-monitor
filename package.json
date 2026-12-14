@@ -1,6 +1,6 @@
 {
   "name": "exam-monitor",
-  "version": "0.7.6",
+  "version": "0.7.7",
   "description": "PWA para supervisar el foco del navegador en exámenes presenciales (GitHub Pages + Firebase)",
   "type": "module",
   "private": true,

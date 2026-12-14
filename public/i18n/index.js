@@ -50,11 +50,11 @@ export function t(key, params = {}) {
 
 /**
  * Traduce el DOM: data-i18n="clave" pone el texto; data-i18n-attr="placeholder:clave;title:clave"
- * pone atributos. Se vuelve a llamar al cambiar de idioma.
+ * pone atributos. Se vuelve a llamar al cambiar de idioma. `params` se pasa a t() (p. ej. en la guía).
  */
-export function applyI18n(root = document) {
+export function applyI18n(root = document, params = {}) {
   document.documentElement.lang = lang;
-  for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of root.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n, params);
   for (const el of root.querySelectorAll('[data-i18n-attr]')) {
     for (const pair of el.dataset.i18nAttr.split(';')) {
       const [attr, key] = pair.split(':').map((s) => s.trim());

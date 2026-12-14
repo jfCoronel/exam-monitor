@@ -213,7 +213,7 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       en las que siguen. Falta comprobar en un navegador con ventana (no headless) que quitar la
       herramienta que tiene el foco no da una salida falsa.
 - [x] `{nombre}` y `{num}` en la URL de una herramienta, sustituidos por los datos de cada alumno: tests tipo
-      test con Google Forms (orden aleatorio, enlace rellenado previamente) cruzables con el panel (v0.7.5). Conversión automática del enlace, ayuda, formulario sin sesión de Google y sin ventanas emergentes (v0.7.6).
+      test con Google Forms (orden aleatorio, enlace rellenado previamente) cruzables con el panel (v0.7.5). Conversión automática del enlace, ayuda, formulario sin sesión de Google y sin ventanas emergentes (v0.7.6). Guía «Test con Google Forms» en public/ayuda/, enlazada desde el editor de herramientas e imprimible como PDF (v0.7.7).
 - [ ] Recarga durante el examen: volver directamente a la vista de examen (hoy hay que pulsar
       "Entrar" otra vez y hay un hueco sin supervisión).
 - [ ] Alumno que se une dos veces (otro navegador, almacenamiento borrado): avisar en el panel de

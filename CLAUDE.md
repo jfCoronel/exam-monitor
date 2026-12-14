@@ -48,6 +48,7 @@ public/profesor/        Acceso + crear examen (index.html, crear.js), panel en v
                         editor de herramientas compartido (tools-editor.js: filas, favoritas, «Probar»)
 public/sw.js            Service worker (red primero, caché de respaldo); rutas relativas
 public/admin/           Administración: solicitudes y profesores autorizados
+public/ayuda/           Guías para el profesor (google-forms.html: test con Google Forms; textos `guide.*`)
 public/version.js       Versión de la app (única fuente; se muestra en el pie)
 scripts/smoke-test.js   E2E con backend.js en Node
 scripts/seed-emulator.js  Datos de partida en el emulador (admin y profesor de prueba)

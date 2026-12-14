@@ -31,6 +31,7 @@ const EDITOR_HTML = `
   <div class="tools"></div>
   <p style="margin-top: 8px"><button type="button" class="btn-quiet add-tool" data-i18n="create.addTool"></button></p>
   <p class="hint url-vars"></p>
+  <p class="small"><a href="../ayuda/google-forms.html" target="_blank" rel="noopener" data-i18n="create.formGuide"></a></p>
   <div class="forms-help" hidden>
     <p class="small form-status"></p>
     <details class="small"><summary data-i18n="create.formHelp"></summary><ol class="form-steps"></ol></details>
