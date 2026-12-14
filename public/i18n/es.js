@@ -129,7 +129,6 @@ export default {
   'create.previewClose': 'Cerrar',
   'create.favorites': 'Favoritas',
   'create.favHint': 'Pulsa ☆ junto a una herramienta para guardarla en favoritas.',
-  'create.urlVars': 'Si pones {name} o {num} en una dirección, cada alumno la recibe con su nombre o su número de orden. Sirve, por ejemplo, para un formulario de Google con enlace rellenado previamente.',
   'create.urlVarName': 'nombre',
   'create.formReady': '✓ Formulario de Google: cada alumno lo recibirá con su nombre y su número de orden ya escritos.',
   'create.formNoVars': 'Formulario de Google: para que cada alumno lo reciba con su nombre y su número ya escritos, pega aquí el enlace rellenado previamente con {name} y {num} (paso 5).',

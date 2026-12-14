@@ -129,7 +129,6 @@ export default {
   'create.previewClose': 'Close',
   'create.favorites': 'Favourites',
   'create.favHint': 'Press ☆ next to a tool to save it to your favourites.',
-  'create.urlVars': 'If you put {name} or {num} in an address, each student gets it with their own name or order number. Useful, for example, for a Google Form with a pre-filled link.',
   'create.urlVarName': 'name',
   'create.formReady': '✓ Google Form: each student will get it with their name and order number already filled in.',
   'create.formNoVars': 'Google Form: to give each student the form with their name and number already filled in, paste the pre-filled link with {name} and {num} here (step 5).',

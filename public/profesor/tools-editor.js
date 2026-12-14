@@ -30,7 +30,6 @@ const EDITOR_HTML = `
   <p class="error small fav-error" role="alert" hidden></p>
   <div class="tools"></div>
   <p style="margin-top: 8px"><button type="button" class="btn-quiet add-tool" data-i18n="create.addTool"></button></p>
-  <p class="hint url-vars"></p>
   <p class="small"><a href="../ayuda/google-forms.html" target="_blank" rel="noopener" data-i18n="create.formGuide"></a></p>
   <div class="forms-help" hidden>
     <p class="small form-status"></p>
@@ -193,7 +192,7 @@ export function mountToolsEditor(root, be) {
     renderFavorites();
   });
 
-  // Ayuda de {nombre} y {num} y, si hay un formulario de Google, cómo prepararlo.
+  // Si hay un formulario de Google, cómo prepararlo ({nombre} y {num} se explican en la guía).
   // La marca del nombre depende del idioma ({nombre} o {name}; valen las dos).
   function renderHelp() {
     const vars = { name: `{${t('create.urlVarName')}}`, num: '{num}' };
@@ -201,8 +200,6 @@ export function mountToolsEditor(root, be) {
     const forms = urls.filter(isGoogleForm), short = urls.some(isShortFormLink);
     const help = root.querySelector('.forms-help');
     help.hidden = !forms.length && !short;
-    root.querySelector('.url-vars').hidden = !help.hidden;
-    root.querySelector('.url-vars').textContent = t('create.urlVars', vars);
     const status = root.querySelector('.form-status');
     const ready = !short && forms.every(hasStudentVars);
     status.textContent = short ? t('create.formShort') : ready ? t('create.formReady') : t('create.formNoVars', vars);
