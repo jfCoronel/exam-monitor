@@ -134,6 +134,7 @@ export default {
   'create.formReady': '✓ Google Form: each student will get it with their name and order number already filled in.',
   'create.formNoVars': 'Google Form: to give each student the form with their name and number already filled in, paste the pre-filled link with {name} and {num} here (step 5).',
   'create.formShort': 'This is a short link (forms.gle): follow step 5 to paste the full link.',
+  'create.formDefaultName': 'Form',
   'create.formHelp': 'How to set up the Google Form',
   'create.formStep1': 'Settings → Responses: set “Collect email addresses” to “Do not collect” and turn off “Limit to 1 response”. Otherwise it asks students to sign in.',
   'create.formStep2': 'Settings → Presentation: turn on “Shuffle question order” and turn off “Show link to submit another response”.',

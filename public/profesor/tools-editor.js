@@ -228,7 +228,8 @@ export function mountToolsEditor(root, be) {
         let u;
         try { u = new URL(raw); } catch { return { error: t('err.url_invalid', { url: raw }) }; }
         if (!/^https?:$/.test(u.protocol)) return { error: t('err.url_protocol', { url: raw }) };
-        tools.push({ name: r.querySelector('.t-name').value.trim().slice(0, 60) || u.hostname, url: u.href });
+        const fallback = isGoogleForm(u.href) ? t('create.formDefaultName') : u.hostname;
+        tools.push({ name: r.querySelector('.t-name').value.trim().slice(0, 60) || fallback, url: u.href });
       }
       if (tools.length > MAX_TOOLS) return { error: t('err.too_many_tools') };
       return { tools };

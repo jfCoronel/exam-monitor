@@ -134,6 +134,7 @@ export default {
   'create.formReady': '✓ Formulario de Google: cada alumno lo recibirá con su nombre y su número de orden ya escritos.',
   'create.formNoVars': 'Formulario de Google: para que cada alumno lo reciba con su nombre y su número ya escritos, pega aquí el enlace rellenado previamente con {name} y {num} (paso 5).',
   'create.formShort': 'Es un enlace corto (forms.gle): sigue el paso 5 para pegar el enlace completo.',
+  'create.formDefaultName': 'Formulario',
   'create.formHelp': 'Cómo preparar el formulario de Google',
   'create.formStep1': 'Configuración → Respuestas: «Recopilar direcciones de correo» en «No recopilar», y «Limitar a 1 respuesta» desactivado. Si no, pide iniciar sesión.',
   'create.formStep2': 'Configuración → Presentación: activa «Mezclar el orden de las preguntas» y desactiva «Mostrar enlace para enviar otra respuesta».',
