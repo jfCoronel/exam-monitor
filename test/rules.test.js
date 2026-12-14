@@ -76,8 +76,20 @@ test('crear examen', async (t) => {
     assertFails(createExam(google('otro'), { examId: 'exam2', owner: 'otro' })));
   await t.test('otro profesor no puede sobrescribir el examen', () =>
     assertFails(google('otro').ref(`exams/${EXAM}/meta`).set(meta({ ownerUid: 'otro' }))));
-  await t.test('la configuración no se puede cambiar después', () =>
-    assertFails(google('prof').ref(`exams/${EXAM}/meta/toleranceMs`).set(60000)));
+  const edit = (db, v) => db.ref(`exams/${EXAM}/meta`).update(v);
+  await t.test('en espera, el profesor cambia nombre, tolerancia y aviso', () =>
+    assertSucceeds(edit(google('prof'), { name: 'Termodinámica, parcial 2', toleranceMs: 10000, alertText: 'Otro aviso.' })));
+  await t.test('en espera, otro profesor no puede cambiarlos', () =>
+    assertFails(edit(google('otro'), { name: 'Mío' })));
+  await t.test('en espera, se siguen validando los valores', async () => {
+    await assertFails(edit(google('prof'), { name: '' }));
+    await assertFails(edit(google('prof'), { toleranceMs: 60001 }));
+    await assertFails(edit(google('prof'), { alertText: 'x'.repeat(301) }));
+  });
+  await t.test('el código y el modo no se pueden cambiar nunca', async () => {
+    await assertFails(edit(google('prof'), { code: '111111' }));
+    await assertFails(edit(google('prof'), { mode: 'ventana' }));
+  });
 });
 
 test('profesor con correo y contraseña', async (t) => {
@@ -151,6 +163,12 @@ test('eventos y ciclo de vida', async (t) => {
   await t.test('startedAt debe ser la hora del servidor', () =>
     assertFails(setStatus(google('prof'), 'active', { startedAt: 1 })));
   await t.test('el profesor inicia el examen', () => assertSucceeds(setStatus(google('prof'), 'active', { startedAt: TS })));
+  await t.test('iniciado, ya no se cambian nombre, tolerancia ni aviso', async () => {
+    const m = google('prof').ref(`exams/${EXAM}/meta`);
+    await assertFails(m.update({ name: 'Otro nombre' }));
+    await assertFails(m.update({ toleranceMs: 0 }));
+    await assertFails(m.update({ alertText: 'Otro' }));
+  });
   await t.test('evento válido', () => assertSucceeds(event('al1', 'c1', { type: 'away_start', reason: 'Página oculta' })));
   await t.test('away_end con duración', () => assertSucceeds(event('al1', 'c2', { type: 'away_end', durationMs: 8000 })));
   await t.test('un reenvío con el mismo clientId no duplica', () => assertFails(event('al1', 'c1', { type: 'away_start' })));

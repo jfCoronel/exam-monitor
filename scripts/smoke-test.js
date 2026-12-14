@@ -59,6 +59,13 @@ prof.watchExam(exam.id, {
   event: (e) => seen.events.push(e),
 });
 ok(await waitFor(() => seen.meta?.status === 'waiting'), 'el panel recibe el examen en espera');
+ok((await prof.listMyExams()).find((e) => e.id === exam.id)?.status === 'waiting', 'la lista del profesor lo muestra en espera');
+await prof.editExam(exam.id, { name: 'Termodinámica (editado)', durationMin: 80, toleranceMs: 5000, alertText: 'Editado.' });
+ok(await waitFor(() => seen.meta?.name === 'Termodinámica (editado)' && seen.meta.toleranceMs === 5000 && seen.meta.durationMin === 80),
+  'en espera, el profesor edita nombre, duración, tolerancia y aviso');
+ok((await prof.listMyExams()).find((e) => e.id === exam.id)?.name === 'Termodinámica (editado)',
+  'la lista muestra el nombre nuevo');
+await prof.editExam(exam.id, EXAM_INPUT); // vuelve a la configuración de partida para el resto de la prueba
 
 // ---------- Alumno ----------
 const al = createBackend({ emulator: true, name: 'al1' });
@@ -92,6 +99,7 @@ ok(await waitFor(() => alMeta?.durationMin === 120), 'el profesor cambia la dura
 
 // ---------- Examen en curso ----------
 await prof.startExam(exam.id);
+ok(await rejects(prof.editExam(exam.id, { ...EXAM_INPUT, name: 'Tarde' })), 'empezado, ya no se puede editar la configuración');
 ok(await waitFor(() => alMeta?.status === 'active' && alMeta.startedAt > 0), 'el alumno recibe el inicio del examen');
 
 // ---------- Herramientas durante el examen ----------

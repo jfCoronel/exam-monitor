@@ -267,9 +267,18 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
       return set(ref(db, `teachers/${uidOrThrow()}/favorites`), v).catch((err) => { throw wrap(err); });
     },
 
+    /**
+     * Exámenes del profesor con su estado (lo lee de cada examen): primero los que están en espera,
+     * luego en marcha y luego finalizados; dentro de cada grupo, los más recientes primero.
+     */
     async listMyExams() {
       const s = await get(ref(db, `teachers/${uidOrThrow()}/exams`)).catch((err) => { throw wrap(err); });
-      return Object.entries(s.val() || {}).map(([id, v]) => ({ id, ...v })).sort((a, b) => b.createdAt - a.createdAt);
+      const list = await Promise.all(Object.entries(s.val() || {}).map(async ([id, v]) => {
+        const m = (await get(ref(db, `exams/${id}/meta`)).catch(() => null))?.val();
+        return { id, ...v, name: m?.name ?? v.name, status: m?.status ?? null };
+      }));
+      const rank = { waiting: 0, active: 1, finished: 2 };
+      return list.sort((a, b) => (rank[a.status] ?? 3) - (rank[b.status] ?? 3) || b.createdAt - a.createdAt);
     },
 
     /**
@@ -298,6 +307,16 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
     /** Cambia la duración (minutos desde el inicio). Se puede hacer en cualquier momento antes de finalizar. */
     setDuration: (examId, durationMin) => update(ref(db, `exams/${examId}/meta`), { durationMin })
       .catch((err) => { throw wrap(err); }),
+
+    /**
+     * Cambia la configuración de un examen que aún no ha empezado (las reglas solo lo admiten en espera).
+     * El nombre de la lista del profesor se actualiza aparte y sin bloquear: la lista lee el del examen.
+     */
+    async editExam(examId, { name, durationMin, toleranceMs, alertText }) {
+      await update(ref(db, `exams/${examId}/meta`), { name, durationMin, toleranceMs, alertText })
+        .catch((err) => { throw wrap(err); });
+      update(ref(db, `teachers/${uidOrThrow()}/exams/${examId}`), { name }).catch(() => {});
+    },
 
     /** Cambia las herramientas permitidas. Se puede hacer en cualquier momento antes de finalizar. */
     setTools: (examId, tools) => set(ref(db, `exams/${examId}/meta/tools`), tools.length ? tools : null)

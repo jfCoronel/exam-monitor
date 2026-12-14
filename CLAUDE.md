@@ -83,7 +83,10 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
   cada fila guarda o quita. Sin el nodo (`null`) se ofrecen fProperties y pSolver (`DEFAULT_FAVORITES`
   en tools-editor.js); la lista vacía se guarda como `false` para no volver a las de por defecto.
 - `status`: `waiting → active → finished` (o `waiting → finished`). Nunca vuelve atrás.
-- La configuración del examen es inmutable una vez creado, salvo `durationMin` y `tools`, que el profesor
+- **En espera** (`waiting`) el profesor puede cambiar toda la configuración salvo `code` y `mode` («Editar examen» en el
+  panel, `editExam()`): así se prepara en el despacho y se empieza en el aula. La lista de exámenes muestra el estado
+  (lo lee de cada `meta`) y pone primero los que están en espera. Una vez empezado, la configuración es inmutable salvo
+  `durationMin` y `tools`, que el profesor
   puede cambiar hasta que el examen esté `finished` («Cambiar duración» y «Cambiar herramientas» en el
   panel). El alumno recibe las herramientas nuevas al momento: las que siguen (misma URL) conservan su
   iframe y lo que tenga hecho; las quitadas desaparecen. Se le avisa con un aviso breve. Si el iframe

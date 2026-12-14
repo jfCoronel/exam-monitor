@@ -114,7 +114,7 @@
           ".write": "auth != null && (auth.token.firebase.sign_in_provider === 'google.com' || auth.token.firebase.sign_in_provider === 'password') && ((!data.exists() && newData.child('ownerUid').val() === auth.uid && ((auth.token.email_verified === true && root.child('admins/' + auth.token.email.toLowerCase().replace('.', ',')).val() === true) || (auth.token.email_verified === true && root.child('allowedTeachers/' + auth.token.email.toLowerCase().replace('.', ',')).exists()))) || (data.exists() && newData.exists() && data.child('ownerUid').val() === auth.uid))",
           ".validate": "newData.hasChildren(['name', 'durationMin', 'mode', 'toleranceMs', 'alertText', 'status', 'code', 'ownerUid', 'createdAt'])",
           "name": {
-            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120 && (!data.exists() || data.val() === newData.val())"
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120 && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
           },
           "durationMin": {
             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 600 && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() !== 'finished')"
@@ -123,10 +123,10 @@
             ".validate": "newData.val() === 'pestana' && (!data.exists() || data.val() === newData.val())"
           },
           "toleranceMs": {
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000 && (!data.exists() || data.val() === newData.val())"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60000 && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
           },
           "alertText": {
-            ".validate": "newData.isString() && newData.val().length <= 300 && (!data.exists() || data.val() === newData.val())"
+            ".validate": "newData.isString() && newData.val().length <= 300 && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
           },
           "code": {
             ".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/) && (!data.exists() || data.val() === newData.val())"

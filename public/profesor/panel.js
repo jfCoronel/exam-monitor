@@ -98,7 +98,10 @@ function renderHeader() {
 
   $('#btn-start').hidden = exam.status !== 'waiting';
   $('#btn-end').hidden = exam.status !== 'active';
-  $('#btn-duration').hidden = exam.status === 'finished';
+  // En espera se edita todo con «Editar examen»; empezado, solo duración y herramientas.
+  $('#btn-edit').hidden = exam.status !== 'waiting';
+  if (exam.status !== 'waiting' && $('#edit-dialog').open) $('#edit-dialog').close();
+  $('#btn-duration').hidden = exam.status !== 'active';
   $('#btn-tools').hidden = exam.status === 'finished';
   if (exam.status === 'finished' && $('#tools-dialog').open) $('#tools-dialog').close();
   $('#p-clock').hidden = exam.status !== 'active';
@@ -135,6 +138,41 @@ $('#btn-duration').addEventListener('click', () => {
   if (!Number.isInteger(min) || min < 1 || min > 600) { alert(t('err.duration_range')); return; }
   if (min !== exam.durationMin) run(() => be.setDuration(exam.id, min));
 });
+// Editar examen (solo en espera): nombre, duración, tolerancia y aviso.
+const editDialog = $('#edit-dialog');
+$('#btn-edit').addEventListener('click', () => {
+  $('#e-name').value = exam.name;
+  $('#e-duration').value = exam.durationMin;
+  const sel = $('#e-tolerance'), sec = String(exam.toleranceMs / 1000);
+  if (![...sel.options].some((o) => o.value === sec)) sel.add(new Option(fmtDur(exam.toleranceMs), sec));
+  sel.value = sec;
+  $('#e-alert').value = exam.alertText;
+  $('#edit-error').hidden = true;
+  editDialog.showModal();
+});
+$('#edit-cancel').addEventListener('click', () => editDialog.close());
+$('#edit-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = $('#edit-error');
+  const fail = (msg) => { errEl.textContent = msg; errEl.hidden = false; };
+  errEl.hidden = true;
+  const name = $('#e-name').value.trim().slice(0, 120);
+  if (!name) return fail(t('err.exam_name_required'));
+  const durationMin = Number($('#e-duration').value);
+  if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > 600) return fail(t('err.duration_range'));
+  const btn = e.submitter; btn.disabled = true;
+  try {
+    await be.editExam(exam.id, {
+      name, durationMin,
+      toleranceMs: Number($('#e-tolerance').value) * 1000,
+      alertText: $('#e-alert').value.trim().slice(0, 300) || t('create.alertDefault'),
+    });
+    editDialog.close();
+  } catch (err) {
+    fail(t(`err.${err.code || 'network'}`));
+  } finally { btn.disabled = false; }
+});
+
 // Herramientas: los alumnos reciben el cambio al momento (las que siguen igual no se recargan).
 const toolsDialog = $('#tools-dialog');
 const toolsEditor = mountToolsEditor($('#tools-editor'), be);

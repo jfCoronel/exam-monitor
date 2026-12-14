@@ -74,10 +74,13 @@ function showView() {
 window.addEventListener('hashchange', showView);
 
 // ---------- Mis exámenes ----------
+// Los que están en espera salen primero (listMyExams): se preparan antes y se empiezan en el aula.
+const STATUS_PILL = { waiting: 'pen', active: 'ok', finished: '' };
 function renderMyExams() {
   $('#my-exams-empty').hidden = !!myExams.length;
   $('#my-exams-list').innerHTML = myExams
     .map((e) => `<li><a href="panel.html?exam=${encodeURIComponent(e.id)}">${esc(e.name)}</a>
+      ${e.status in STATUS_PILL ? `<span class="pill ${STATUS_PILL[e.status]}">${esc(t(`status.${e.status}`))}</span>` : ''}
       <span class="muted small">${esc(t('create.examLine', { code: e.code, date: fmtDateTime(e.createdAt) }))}</span></li>`)
     .join('');
 }

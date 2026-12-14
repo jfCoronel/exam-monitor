@@ -54,6 +54,7 @@
       <div class="row">
         <button class="btn-primary btn-big" id="btn-start" hidden data-i18n="panel.start">Iniciar examen</button>
         <span class="clock-t" id="p-clock" hidden></span>
+        <button id="btn-edit" hidden data-i18n="panel.edit">Editar examen</button>
         <button id="btn-duration" hidden data-i18n="panel.duration">Cambiar duración</button>
         <button id="btn-tools" hidden data-i18n="panel.tools">Cambiar herramientas</button>
         <button class="btn-danger" id="btn-end" hidden data-i18n="panel.end">Finalizar examen</button>
@@ -140,6 +141,40 @@
     <div class="qr qr-big" id="pr-qr"></div>
     <button id="pr-close" data-i18n="common.close">Cerrar</button>
   </div>
+
+  <!-- Editar la configuración (solo en espera; las herramientas tienen su propio diálogo) -->
+  <dialog class="tools-dialog" id="edit-dialog" aria-labelledby="edit-title">
+    <form class="stack" id="edit-form" novalidate>
+      <h2 id="edit-title" data-i18n="panel.editTitle">Editar examen</h2>
+      <p class="small" data-i18n="panel.editText"></p>
+      <div>
+        <label for="e-name" data-i18n="create.name">Nombre del examen</label>
+        <input type="text" id="e-name" required maxlength="120">
+      </div>
+      <div>
+        <label for="e-duration"><span data-i18n="create.duration">Duración</span> <span class="hint" data-i18n="create.durationHint">En minutos</span></label>
+        <input type="number" id="e-duration" min="1" max="600" required style="max-width: 10ch">
+      </div>
+      <div>
+        <label for="e-tolerance"><span data-i18n="create.tolerance">Tolerancia antes de contar incidencia</span> <span class="hint" data-i18n="create.toleranceHint">Evita avisos por un clic accidental</span></label>
+        <select id="e-tolerance" style="max-width: 24ch">
+          <option value="0" data-i18n="create.tolNone">Ninguna</option>
+          <option value="3" data-i18n="create.tol3">3 segundos</option>
+          <option value="5" data-i18n="create.tol5">5 segundos</option>
+          <option value="10" data-i18n="create.tol10">10 segundos</option>
+        </select>
+      </div>
+      <div>
+        <label for="e-alert" data-i18n="create.alertText">Mensaje que ve el alumno al volver</label>
+        <textarea id="e-alert" maxlength="300"></textarea>
+      </div>
+      <p class="error" id="edit-error" role="alert" hidden></p>
+      <div class="row">
+        <button type="submit" class="btn-primary" data-i18n="panel.toolsSave">Guardar</button>
+        <button type="button" id="edit-cancel" data-i18n="panel.toolsCancel">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Cambiar las herramientas permitidas (hasta que el examen termine) -->
   <dialog class="tools-dialog" id="tools-dialog" aria-labelledby="tools-title">
