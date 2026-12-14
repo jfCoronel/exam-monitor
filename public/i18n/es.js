@@ -114,7 +114,7 @@ export default {
   'create.new': 'Nuevo examen',
   'create.noExams': 'Aún no has creado ningún examen.',
   'create.back': '← Volver a tus exámenes',
-  'create.examLine': 'código {code}, {date}',
+  'create.examLine': 'creado el {date}',
   'create.name': 'Nombre del examen',
   'create.namePh': 'Parcial 1 de Termodinámica',
   'create.duration': 'Duración',

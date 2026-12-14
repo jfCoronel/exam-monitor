@@ -114,7 +114,7 @@ export default {
   'create.new': 'New exam',
   'create.noExams': 'You have not created any exams yet.',
   'create.back': '← Back to your exams',
-  'create.examLine': 'code {code}, {date}',
+  'create.examLine': 'created {date}',
   'create.name': 'Exam name',
   'create.namePh': 'Thermodynamics, midterm 1',
   'create.duration': 'Duration',
