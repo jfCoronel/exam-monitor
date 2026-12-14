@@ -198,8 +198,8 @@ rellenado previamente (`…/viewform?embedded=true&usp=pp_url&entry.N={nombre}&e
 deja incrustar sin iniciar sesión (si el formulario no recoge correos verificados ni limita a una respuesta)
 y «Mezclar el orden de las preguntas» da un orden distinto a cada alumno, dentro de cada sección (comprobado el
 14/12/2026: Nombre y Nº en una primera sección quedan siempre arriba). En el editor de herramientas, un enlace de
-formulario se convierte solo (`googleFormUrl()`: `embedded=true`, solo los `entry.N`) y aparece una ayuda con los
-pasos para prepararlo. El iframe de un formulario lleva `credentialless` (Chrome: sin la sesión de Google, no se
+formulario se convierte solo (`googleFormUrl()`: `embedded=true`, solo los `entry.N`) y una línea dice si llegará
+con los datos de cada alumno; los pasos para prepararlo están en la guía (`public/ayuda/`). El iframe de un formulario lleva `credentialless` (Chrome: sin la sesión de Google, no se
 ve el correo del alumno) y `sandbox` sin `allow-popups` (`prepareFormFrame()`): «Ver puntuación» no abre otra
 pestaña desde enlaces o `window.open` normales. Ojo: en la prueba automática del 14/12/2026, «Ver puntuación»
 de Google **sí** abrió otra pestaña (sin averiguar cómo); por eso la ayuda pide «Publicar nota: más tarde»,

@@ -33,7 +33,6 @@ const EDITOR_HTML = `
   <p class="small"><a href="../ayuda/google-forms.html" target="_blank" rel="noopener" data-i18n="create.formGuide"></a></p>
   <div class="forms-help" hidden>
     <p class="small form-status"></p>
-    <details class="small"><summary data-i18n="create.formHelp"></summary><ol class="form-steps"></ol></details>
   </div>`;
 
 const ROW_HTML = `
@@ -192,7 +191,7 @@ export function mountToolsEditor(root, be) {
     renderFavorites();
   });
 
-  // Si hay un formulario de Google, cómo prepararlo ({nombre} y {num} se explican en la guía).
+  // Si hay un formulario de Google, si llegará con los datos de cada alumno (cómo prepararlo está en la guía).
   // La marca del nombre depende del idioma ({nombre} o {name}; valen las dos).
   function renderHelp() {
     const vars = { name: `{${t('create.urlVarName')}}`, num: '{num}' };
@@ -204,9 +203,6 @@ export function mountToolsEditor(root, be) {
     const ready = !short && forms.every(hasStudentVars);
     status.textContent = short ? t('create.formShort') : ready ? t('create.formReady') : t('create.formNoVars', vars);
     status.classList.toggle('error', !ready);
-    // Cuestionario, Respuestas, Presentación: el orden en que salen en la configuración de Google Forms.
-    root.querySelector('.form-steps').innerHTML = [3, 1, 2, 4, 5]
-      .map((i) => `<li>${esc(t(`create.formStep${i}`, vars))}</li>`).join('');
   }
   renderHelp();
   document.addEventListener('langchange', () => { renderFavorites(); renderHelp(); });
