@@ -1,6 +1,6 @@
 // Editor de herramientas permitidas: filas nombre + URL, favoritas, «Probar» (vista previa) y validación.
 // Lo usan crear examen (crear.js) y «Cambiar herramientas» del panel (panel.js).
-import { esc } from '../common.js';
+import { esc, toolUrlFor } from '../common.js';
 import { t, applyI18n } from '../i18n/index.js';
 import { MAX_FAVORITES } from '../backend.js';
 
@@ -29,7 +29,8 @@ const EDITOR_HTML = `
   <p class="hint" data-i18n="create.favHint"></p>
   <p class="error small fav-error" role="alert" hidden></p>
   <div class="tools"></div>
-  <p style="margin-top: 8px"><button type="button" class="btn-quiet add-tool" data-i18n="create.addTool"></button></p>`;
+  <p style="margin-top: 8px"><button type="button" class="btn-quiet add-tool" data-i18n="create.addTool"></button></p>
+  <p class="hint url-vars"></p>`;
 
 const ROW_HTML = `
   <div class="tool-row">
@@ -69,9 +70,11 @@ function openPreview(name, url) {
     preview.addEventListener('close', () => preview.querySelector('.preview-frame').replaceChildren());
   }
   preview.querySelector('h2').textContent = t('create.previewTitle', { name });
-  preview.querySelector('.preview-url').textContent = url;
+  // Con {nombre} y {num}, la vista previa usa los de un alumno de ejemplo.
+  const shown = toolUrlFor(url, { name: t('create.sampleName'), num: 1 });
+  preview.querySelector('.preview-url').textContent = shown;
   const f = document.createElement('iframe');
-  f.src = url;
+  f.src = shown;
   f.title = name;
   f.allow = 'clipboard-read; clipboard-write; fullscreen';
   preview.querySelector('.preview-frame').replaceChildren(f);
@@ -179,7 +182,12 @@ export function mountToolsEditor(root, be) {
     renderFavorites();
   });
 
-  document.addEventListener('langchange', () => renderFavorites());
+  // Ayuda de {nombre} y {num}: la marca del nombre depende del idioma ({nombre} o {name}; valen las dos).
+  const renderUrlVars = () => {
+    root.querySelector('.url-vars').textContent = t('create.urlVars', { name: `{${t('create.urlVarName')}}`, num: '{num}' });
+  };
+  renderUrlVars();
+  document.addEventListener('langchange', () => { renderFavorites(); renderUrlVars(); });
 
   const editor = {
     setTools(list) {

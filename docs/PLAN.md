@@ -212,6 +212,8 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
 - [x] Cambiar las herramientas durante el examen desde el panel (v0.7.0). El alumno no pierde lo hecho
       en las que siguen. Falta comprobar en un navegador con ventana (no headless) que quitar la
       herramienta que tiene el foco no da una salida falsa.
+- [x] `{nombre}` y `{num}` en la URL de una herramienta, sustituidos por los datos de cada alumno: tests tipo
+      test con Google Forms (orden aleatorio, enlace rellenado previamente) cruzables con el panel (v0.7.5).
 - [ ] Recarga durante el examen: volver directamente a la vista de examen (hoy hay que pulsar
       "Entrar" otra vez y hay un hueco sin supervisión).
 - [ ] Alumno que se une dos veces (otro navegador, almacenamiento borrado): avisar en el panel de

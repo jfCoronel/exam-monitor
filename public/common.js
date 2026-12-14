@@ -12,6 +12,17 @@ export const uid = () => (globalThis.crypto?.randomUUID
   ? crypto.randomUUID()
   : String(Date.now()) + Math.random().toString(16).slice(2));
 
+/**
+ * URL de una herramienta para un alumno concreto: cambia {nombre} (o {name}) y {num} por su nombre y su
+ * número de orden, para que la web reciba sus datos (p. ej. un formulario de Google con enlace rellenado
+ * previamente). También acepta las marcas codificadas (%7Bnombre%7D), por si el navegador las cambió.
+ */
+export function toolUrlFor(url, { name = '', num = '' } = {}) {
+  const val = { nombre: name, name, num: num ?? '' };
+  return String(url).replace(/\{(nombre|name|num)\}|%7B(nombre|name|num)%7D/gi,
+    (m, a, b) => encodeURIComponent(String(val[(a || b).toLowerCase()] ?? '')));
+}
+
 /** 83 s -> "1 min 23 s" */
 export function fmtDur(ms) {
   const s = Math.max(0, Math.round(ms / 1000));

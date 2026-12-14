@@ -1,4 +1,4 @@
-import { $, esc, uid, fmtClock, fmtDur, fmtTime, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel } from '../common.js';
+import { $, esc, uid, fmtClock, fmtDur, fmtTime, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel, toolUrlFor } from '../common.js';
 import { t, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
 
@@ -248,7 +248,7 @@ function loadPane(p) {
   p.loaded = false;
   clearTimeout(p.timer);
   p.timer = setTimeout(() => { p.timer = null; showPanes(); }, TOOL_LOAD_MS);
-  p.frame.src = p.tool.url;
+  p.frame.src = toolUrlFor(p.tool.url, session);
   showPanes();
 }
 

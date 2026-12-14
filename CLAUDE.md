@@ -187,6 +187,13 @@ fproperties.jfcoronel.org y psolver.jfcoronel.org se pueden incrustar (sin `X-Fr
 CSP, comprobado el 27/09/2026). Para otras URLs, comprobar con `curl -I <url>`. ev.us.es (Blackboard
 de la US) no se puede (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`), ni Moodle por defecto.
 
+**Datos del alumno en la URL**: `{nombre}` (o `{name}`) y `{num}` en la URL de una herramienta se cambian por
+el nombre y el número de orden de cada alumno (`toolUrlFor()` en common.js; acepta también `%7Bnombre%7D`). La
+URL se guarda con las marcas; «Probar» usa un alumno de ejemplo. Pensado para formularios de Google con enlace
+rellenado previamente (`…/viewform?embedded=true&usp=pp_url&entry.N={nombre}&entry.M={num}`): Google Forms se
+deja incrustar sin iniciar sesión (si el formulario no recoge correos verificados ni limita a una respuesta)
+y «Mezclar el orden de las preguntas» da un orden distinto a cada alumno (comprobado el 14/12/2026).
+
 Desde la página no se sabe si un iframe está bloqueado (dispara `load` con la página de error y sus
 cabeceras no se pueden leer): el profesor lo comprueba con «Probar» en crear examen, que abre una
 vista previa. Al alumno solo se le avisa, con «Reintentar», si la herramienta no carga en 20 s
