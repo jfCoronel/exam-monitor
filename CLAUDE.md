@@ -197,7 +197,9 @@ y «Mezclar el orden de las preguntas» da un orden distinto a cada alumno, dent
 formulario se convierte solo (`googleFormUrl()`: `embedded=true`, solo los `entry.N`) y aparece una ayuda con los
 pasos para prepararlo. El iframe de un formulario lleva `credentialless` (Chrome: sin la sesión de Google, no se
 ve el correo del alumno) y `sandbox` sin `allow-popups` (`prepareFormFrame()`): «Ver puntuación» no abre otra
-pestaña ni saca al alumno de pantalla completa.
+pestaña desde enlaces o `window.open` normales. Ojo: en la prueba automática del 14/12/2026, «Ver puntuación»
+de Google **sí** abrió otra pestaña (sin averiguar cómo); por eso la ayuda pide «Publicar nota: más tarde»,
+que quita el botón. El envío del formulario funciona con `credentialless` y `sandbox` (comprobado).
 
 Desde la página no se sabe si un iframe está bloqueado (dispara `load` con la página de error y sus
 cabeceras no se pueden leer): el profesor lo comprueba con «Probar» en crear examen, que abre una
