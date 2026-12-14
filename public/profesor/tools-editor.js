@@ -204,7 +204,8 @@ export function mountToolsEditor(root, be) {
     const ready = !short && forms.every(hasStudentVars);
     status.textContent = short ? t('create.formShort') : ready ? t('create.formReady') : t('create.formNoVars', vars);
     status.classList.toggle('error', !ready);
-    root.querySelector('.form-steps').innerHTML = [1, 2, 3, 4, 5]
+    // Cuestionario, Respuestas, Presentación: el orden en que salen en la configuración de Google Forms.
+    root.querySelector('.form-steps').innerHTML = [3, 1, 2, 4, 5]
       .map((i) => `<li>${esc(t(`create.formStep${i}`, vars))}</li>`).join('');
   }
   renderHelp();
