@@ -1,4 +1,4 @@
-import { $, esc, uid, fmtClock, fmtDur, fmtTime, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel, toolUrlFor } from '../common.js';
+import { $, esc, uid, fmtClock, fmtDur, fmtTime, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel, toolUrlFor, isGoogleForm, prepareFormFrame } from '../common.js';
 import { t, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
 
@@ -259,6 +259,7 @@ function selectTool(key) {
     const f = document.createElement('iframe');
     f.title = p.tool.name;
     f.allow = 'clipboard-read; clipboard-write; fullscreen';
+    if (isGoogleForm(p.tool.url)) prepareFormFrame(f);
     const box = document.createElement('div');
     box.className = 'tool-failed';
     box.setAttribute('role', 'alert');

@@ -1,6 +1,6 @@
 // Editor de herramientas permitidas: filas nombre + URL, favoritas, «Probar» (vista previa) y validación.
 // Lo usan crear examen (crear.js) y «Cambiar herramientas» del panel (panel.js).
-import { esc, toolUrlFor } from '../common.js';
+import { esc, toolUrlFor, isGoogleForm, prepareFormFrame, isShortFormLink, googleFormUrl, hasStudentVars } from '../common.js';
 import { t, applyI18n } from '../i18n/index.js';
 import { MAX_FAVORITES } from '../backend.js';
 
@@ -30,7 +30,11 @@ const EDITOR_HTML = `
   <p class="error small fav-error" role="alert" hidden></p>
   <div class="tools"></div>
   <p style="margin-top: 8px"><button type="button" class="btn-quiet add-tool" data-i18n="create.addTool"></button></p>
-  <p class="hint url-vars"></p>`;
+  <p class="hint url-vars"></p>
+  <div class="forms-help" hidden>
+    <p class="small form-status"></p>
+    <details class="small"><summary data-i18n="create.formHelp"></summary><ol class="form-steps"></ol></details>
+  </div>`;
 
 const ROW_HTML = `
   <div class="tool-row">
@@ -77,6 +81,7 @@ function openPreview(name, url) {
   f.src = shown;
   f.title = name;
   f.allow = 'clipboard-read; clipboard-write; fullscreen';
+  if (isGoogleForm(url)) prepareFormFrame(f); // como lo verá el alumno
   preview.querySelector('.preview-frame').replaceChildren(f);
   preview.showModal();
 }
@@ -105,7 +110,12 @@ export function mountToolsEditor(root, be) {
     const row = tpl.content.firstElementChild;
     row.querySelector('.t-name').value = name;
     row.querySelector('.t-url').value = url;
-    row.querySelector('.t-del').addEventListener('click', () => { row.remove(); renderFavorites(); });
+    row.querySelector('.t-del').addEventListener('click', () => { row.remove(); renderFavorites(); renderHelp(); });
+    // Un enlace de formulario de Google se deja listo para el examen al pegarlo.
+    row.querySelector('.t-url').addEventListener('change', (e) => {
+      const fixed = googleFormUrl(e.target.value);
+      if (fixed !== e.target.value.trim()) { e.target.value = fixed; renderFavorites(); renderHelp(); }
+    });
     row.querySelector('.t-fav').addEventListener('click', () => toggleFavorite(row));
     row.querySelector('.t-test').addEventListener('click', () => {
       const u = normUrl(row.querySelector('.t-url').value);
@@ -117,7 +127,7 @@ export function mountToolsEditor(root, be) {
     return row;
   }
   root.querySelector('.add-tool').addEventListener('click', () => addTool().querySelector('.t-name').focus());
-  box.addEventListener('input', () => renderFavorites());
+  box.addEventListener('input', () => { renderFavorites(); renderHelp(); });
 
   function renderFavorites() {
     const used = new Set(rows().map((r) => normUrl(r.querySelector('.t-url').value)).filter(Boolean));
@@ -182,12 +192,25 @@ export function mountToolsEditor(root, be) {
     renderFavorites();
   });
 
-  // Ayuda de {nombre} y {num}: la marca del nombre depende del idioma ({nombre} o {name}; valen las dos).
-  const renderUrlVars = () => {
-    root.querySelector('.url-vars').textContent = t('create.urlVars', { name: `{${t('create.urlVarName')}}`, num: '{num}' });
-  };
-  renderUrlVars();
-  document.addEventListener('langchange', () => { renderFavorites(); renderUrlVars(); });
+  // Ayuda de {nombre} y {num} y, si hay un formulario de Google, cómo prepararlo.
+  // La marca del nombre depende del idioma ({nombre} o {name}; valen las dos).
+  function renderHelp() {
+    const vars = { name: `{${t('create.urlVarName')}}`, num: '{num}' };
+    const urls = rows().map((r) => r.querySelector('.t-url').value.trim()).filter(Boolean);
+    const forms = urls.filter(isGoogleForm), short = urls.some(isShortFormLink);
+    const help = root.querySelector('.forms-help');
+    help.hidden = !forms.length && !short;
+    root.querySelector('.url-vars').hidden = !help.hidden;
+    root.querySelector('.url-vars').textContent = t('create.urlVars', vars);
+    const status = root.querySelector('.form-status');
+    const ready = !short && forms.every(hasStudentVars);
+    status.textContent = short ? t('create.formShort') : ready ? t('create.formReady') : t('create.formNoVars', vars);
+    status.classList.toggle('error', !ready);
+    root.querySelector('.form-steps').innerHTML = [1, 2, 3, 4, 5]
+      .map((i) => `<li>${esc(t(`create.formStep${i}`, vars))}</li>`).join('');
+  }
+  renderHelp();
+  document.addEventListener('langchange', () => { renderFavorites(); renderHelp(); });
 
   const editor = {
     setTools(list) {
@@ -195,11 +218,12 @@ export function mountToolsEditor(root, be) {
       list.forEach((tool) => addTool(tool.name, tool.url));
       if (!list.length) addTool();
       renderFavorites();
+      renderHelp();
     },
     read() {
       const tools = [];
       for (const r of rows()) {
-        const raw = r.querySelector('.t-url').value.trim();
+        const raw = googleFormUrl(r.querySelector('.t-url').value);
         if (!raw) continue;
         let u;
         try { u = new URL(raw); } catch { return { error: t('err.url_invalid', { url: raw }) }; }

@@ -192,7 +192,12 @@ el nombre y el número de orden de cada alumno (`toolUrlFor()` en common.js; ace
 URL se guarda con las marcas; «Probar» usa un alumno de ejemplo. Pensado para formularios de Google con enlace
 rellenado previamente (`…/viewform?embedded=true&usp=pp_url&entry.N={nombre}&entry.M={num}`): Google Forms se
 deja incrustar sin iniciar sesión (si el formulario no recoge correos verificados ni limita a una respuesta)
-y «Mezclar el orden de las preguntas» da un orden distinto a cada alumno (comprobado el 14/12/2026).
+y «Mezclar el orden de las preguntas» da un orden distinto a cada alumno, dentro de cada sección (comprobado el
+14/12/2026: Nombre y Nº en una primera sección quedan siempre arriba). En el editor de herramientas, un enlace de
+formulario se convierte solo (`googleFormUrl()`: `embedded=true`, solo los `entry.N`) y aparece una ayuda con los
+pasos para prepararlo. El iframe de un formulario lleva `credentialless` (Chrome: sin la sesión de Google, no se
+ve el correo del alumno) y `sandbox` sin `allow-popups` (`prepareFormFrame()`): «Ver puntuación» no abre otra
+pestaña ni saca al alumno de pantalla completa.
 
 Desde la página no se sabe si un iframe está bloqueado (dispara `load` con la página de error y sus
 cabeceras no se pueden leer): el profesor lo comprueba con «Probar» en crear examen, que abre una

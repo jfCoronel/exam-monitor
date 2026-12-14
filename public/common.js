@@ -23,6 +23,47 @@ export function toolUrlFor(url, { name = '', num = '' } = {}) {
     (m, a, b) => encodeURIComponent(String(val[(a || b).toLowerCase()] ?? '')));
 }
 
+// ---------- Formularios de Google ----------
+const FORM_RE = /^https:\/\/docs\.google\.com\/forms\/(?:u\/\d+\/)?d\/e\/([\w-]+)\/(?:viewform|formResponse)\b/;
+
+/** La URL es un formulario de Google (se carga sin la sesión de Google del navegador, ver alumno.js). */
+export const isGoogleForm = (url) => FORM_RE.test(String(url));
+
+/**
+ * Prepara el iframe de un formulario de Google:
+ * - `credentialless`: sin la sesión de Google del navegador (Chrome), así no muestra el correo del alumno.
+ * - `sandbox` sin `allow-popups` ni `allow-top-navigation`: no puede abrir pestañas («Ver puntuación»,
+ *   «Iniciar sesión») ni sacar al alumno de la página del examen.
+ */
+export function prepareFormFrame(f) {
+  f.setAttribute('credentialless', '');
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms');
+}
+
+/** Enlace corto de formulario (forms.gle): no se puede convertir desde aquí, hay que abrirlo. */
+export const isShortFormLink = (url) => /^https?:\/\/forms\.gle\//.test(String(url));
+
+/**
+ * Deja un enlace de formulario de Google listo para el examen: `?embedded=true` (sin la cabecera de
+ * Google) y, si es un enlace rellenado previamente, sus campos `entry.N`; quita lo demás (usp=dialog…).
+ * Las marcas {nombre}/{name}/{num} quedan legibles aunque Google las devuelva codificadas.
+ * Cualquier otra URL se devuelve igual.
+ */
+export function googleFormUrl(raw) {
+  const s = String(raw).trim();
+  const m = s.match(FORM_RE);
+  if (!m) return s;
+  let u;
+  try { u = new URL(s); } catch { return s; }
+  const entries = [...u.searchParams].filter(([k]) => /^entry\.\d+(_sentinel)?$/.test(k));
+  const enc = (v) => encodeURIComponent(v).replace(/%7B(nombre|name|num)%7D/gi, (x, k) => `{${k.toLowerCase()}}`);
+  const q = ['embedded=true', ...(entries.length ? ['usp=pp_url'] : []), ...entries.map(([k, v]) => `${k}=${enc(v)}`)];
+  return `https://docs.google.com/forms/d/e/${m[1]}/viewform?${q.join('&')}`;
+}
+
+/** La URL lleva alguna marca de datos del alumno. */
+export const hasStudentVars = (url) => /\{(nombre|name|num)\}|%7B(nombre|name|num)%7D/i.test(String(url));
+
 /** 83 s -> "1 min 23 s" */
 export function fmtDur(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
