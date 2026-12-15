@@ -195,8 +195,8 @@ de la US) no se puede (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`),
 el nombre y el número de orden de cada alumno (`toolUrlFor()` en common.js; acepta también `%7Bnombre%7D`). La
 URL se guarda con las marcas; «Probar» usa un alumno de ejemplo. Pensado para formularios de Google con enlace
 rellenado previamente (`…/viewform?embedded=true&usp=pp_url&entry.N={nombre}&entry.M={num}`): Google Forms se
-deja incrustar sin iniciar sesión (si el formulario no recoge correos verificados ni limita a una respuesta)
-y «Mezclar el orden de las preguntas» da un orden distinto a cada alumno, dentro de cada sección (comprobado el
+deja incrustar sin iniciar sesión (si el formulario no recoge correos verificados, no limita a una respuesta ni restringe a los usuarios de una organización; «Publicar nota: más tarde» obliga a recoger el correo: «Entrada del encuestado»)
+y «Orden de preguntas aleatorio» da un orden distinto a cada alumno, dentro de cada sección (comprobado el
 14/12/2026: Nombre y Nº en una primera sección quedan siempre arriba). En el editor de herramientas, un enlace de
 formulario se convierte solo (`googleFormUrl()`: `embedded=true`, solo los `entry.N`) y una línea dice si llegará
 con los datos de cada alumno; los pasos para prepararlo están en la guía (`public/ayuda/`). El iframe de un formulario lleva `credentialless` (Chrome: sin la sesión de Google, no se
