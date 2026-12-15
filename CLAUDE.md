@@ -189,7 +189,8 @@ herramienta contaba como salida. Volverá con la extensión de navegador (ver PL
 
 fproperties.jfcoronel.org y psolver.jfcoronel.org se pueden incrustar (sin `X-Frame-Options` ni
 CSP, comprobado el 27/09/2026). Para otras URLs, comprobar con `curl -I <url>`. ev.us.es (Blackboard
-de la US) no se puede (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`), ni Moodle por defecto.
+de la US) no se puede (`X-Frame-Options: SAMEORIGIN`, `frame-ancestors 'self'`), ni Moodle por defecto: el de la Universidad de Cádiz (campusvirtual.uca.es) tampoco
+(`X-Frame-Options: SAMEORIGIN`, comprobado el 15/12/2026).
 
 **Datos del alumno en la URL**: `{nombre}` (o `{name}`) y `{num}` en la URL de una herramienta se cambian por
 el nombre y el número de orden de cada alumno (`toolUrlFor()` en common.js; acepta también `%7Bnombre%7D`). La
