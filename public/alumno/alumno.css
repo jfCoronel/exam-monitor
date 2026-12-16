@@ -64,3 +64,23 @@
 /* Número de orden del alumno, en casillas como el código */
 .student-num { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .student-num .code-boxes { font-size: 2rem; }
+
+/* Pestaña «Preguntas» (quiz-view.js): ocupa el área de las herramientas y se desplaza */
+.quiz-pane { position: absolute; inset: 0; overflow: auto; }
+.quiz-sheet { max-width: 760px; margin: 0 auto; padding: 24px 20px 96px; }
+.quiz-intro { color: var(--muted); }
+.qv-card { background: var(--sheet); border: 1px solid var(--line); border-radius: var(--r-md); padding: 20px; margin-top: 16px; }
+.qv-card h3 { font-size: 1.0625rem; margin-bottom: 8px; }
+.qv-text { font-size: 1.0625rem; line-height: 1.55; margin: 0 0 14px; }
+.qv-answer { display: flex; align-items: center; gap: 10px; }
+.qv-answer input { max-width: 18ch; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.qv-unit { font-weight: 700; }
+.qv-options { display: grid; gap: 8px; }
+.qv-option { display: flex; align-items: center; gap: 10px; font-weight: 400; margin: 0; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; }
+.qv-option:has(input:checked) { border-color: var(--pen); background: var(--pen-soft); }
+.qv-option input { width: 18px; height: 18px; accent-color: var(--pen); }
+.qv-state { min-height: 1.3em; margin: 8px 0 0; color: var(--muted); }
+.qv-state[data-state="saved"] { color: var(--ok); }
+.qv-state[data-state="invalid"], .qv-state[data-state="error"] { color: var(--bad); }
+.tab-quiz { font-weight: 700; }

@@ -12,6 +12,7 @@ import {
   onValue, onChildAdded, onChildChanged, onDisconnect, serverTimestamp, goOffline, goOnline,
 } from 'firebase/database';
 import { firebaseConfig, emulatorConfig, EMULATOR_HOSTS, shouldUseEmulator } from './firebase-config.js';
+import { normQuestions, normKey, normAnswers } from './quiz.js';
 
 /** Error con un código estable que la interfaz traduce (err.<code> en los diccionarios). */
 export class BackendError extends Error {
@@ -317,6 +318,40 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
         .catch((err) => { throw wrap(err); });
       update(ref(db, `teachers/${uidOrThrow()}/exams/${examId}`), { name }).catch(() => {});
     },
+
+    // ---------- Preguntas (ver quiz.js) ----------
+    /** Guarda preguntas y clave juntas. Las reglas solo lo admiten con el examen en espera. */
+    setQuiz: (examId, { questions, key }) => update(ref(db, `exams/${examId}`), {
+      questions: questions.length ? questions.map(clean) : null,
+      key: questions.length ? key.map(clean) : null,
+    }).catch((err) => { throw wrap(err); }),
+
+    /** Preguntas y clave (solo el profesor). */
+    async getQuiz(examId) {
+      try {
+        const [q, k] = await Promise.all([get(ref(db, `exams/${examId}/questions`)), get(ref(db, `exams/${examId}/key`))]);
+        return { questions: normQuestions(q.val()), key: normKey(k.val()) };
+      } catch (err) { throw wrap(err); }
+    },
+
+    /** Respuestas de todos los alumnos (solo el profesor): { uid: { índice: número } }. */
+    async getAnswers(examId) {
+      try {
+        const s = await get(ref(db, `exams/${examId}/answers`));
+        return Object.fromEntries(Object.entries(s.val() || {}).map(([uid, a]) => [uid, normAnswers(a)]));
+      } catch (err) { throw wrap(err); }
+    },
+
+    /** Preguntas para el alumno (las reglas solo se las dejan leer con el examen empezado). */
+    watchQuestions: (examId, cb, onError) =>
+      onValue(ref(db, `exams/${examId}/questions`), (s) => cb(normQuestions(s.val())), (err) => onError?.(wrap(err))),
+
+    watchMyAnswers: (examId, cb) =>
+      onValue(ref(db, `exams/${examId}/answers/${uidOrThrow()}`), (s) => cb(normAnswers(s.val())), () => {}),
+
+    /** Guarda (o borra, con null) una respuesta. Se resuelve cuando el servidor la confirma. */
+    saveAnswer: (examId, qi, value) => set(ref(db, `exams/${examId}/answers/${uidOrThrow()}/${qi}`), value)
+      .catch((err) => { throw wrap(err); }),
 
     /** Cambia las herramientas permitidas. Se puede hacer en cualquier momento antes de finalizar. */
     setTools: (examId, tools) => set(ref(db, `exams/${examId}/meta/tools`), tools.length ? tools : null)

@@ -339,3 +339,73 @@ test('herramientas: se cambian hasta que el examen termina', async (t) => {
   await setStatus(google('prof'), 'finished', { endedAt: TS });
   await t.test('con el examen finalizado ya no se cambian', () => assertFails(tools(google('prof'), [PS, PS])));
 });
+
+test('preguntas, clave y respuestas', async (t) => {
+  await reset();
+  await createExam(google('prof'));
+  await join('al1');
+  await join('al2');
+  const Q = [
+    { type: 'num', text: 'Masa con {P} kPa', points: 2, unit: 'kg', vars: [{ name: 'P', min: 100, max: 300, step: 10 }, { name: 'V', list: [0.5, 1] }] },
+    { type: 'mc', text: '¿Unidad?', points: 1, options: ['kJ/kg', 'kJ'] },
+  ];
+  const K = [{ formula: 'P*V/287', tol: 1 }, { correct: 0 }];
+  const qRef = (db) => db.ref(`exams/${EXAM}/questions`);
+  const kRef = (db) => db.ref(`exams/${EXAM}/key`);
+  const answer = (uid, q, v, owner = uid) => anon(uid).ref(`exams/${EXAM}/answers/${owner}/${q}`).set(v);
+
+  await t.test('en espera, el profesor guarda preguntas y clave', async () => {
+    await assertSucceeds(qRef(google('prof')).set(Q));
+    await assertSucceeds(kRef(google('prof')).set(K));
+  });
+  await t.test('otro profesor o un alumno no pueden escribirlas', async () => {
+    await assertFails(qRef(google('otro')).set(Q));
+    await assertFails(kRef(anon('al1')).set(K));
+  });
+  await t.test('se validan tipo, puntos, variables y campos de más', async () => {
+    await assertFails(qRef(google('prof')).set([{ ...Q[0], type: 'essay' }]));
+    await assertFails(qRef(google('prof')).set([{ ...Q[0], points: 101 }]));
+    await assertFails(qRef(google('prof')).set([{ ...Q[0], vars: [{ name: '1P', list: [1] }] }]));
+    await assertFails(qRef(google('prof')).set([{ ...Q[0], extra: 1 }]));
+    await assertFails(kRef(google('prof')).set([{ formula: 'P', tol: 200 }]));
+  });
+  await t.test('en la sala de espera el alumno no ve las preguntas', () => assertFails(qRef(anon('al1')).get()));
+  await t.test('el alumno no lee nunca la clave', () => assertFails(kRef(anon('al1')).get()));
+  await t.test('en espera no se puede responder', () => assertFails(answer('al1', 0, 12.5)));
+
+  await setStatus(google('prof'), 'active', { startedAt: TS });
+  await t.test('empezado, el alumno ve las preguntas pero no la clave', async () => {
+    await assertSucceeds(qRef(anon('al1')).get());
+    await assertFails(kRef(anon('al1')).get());
+  });
+  await t.test('quien no se ha unido no ve las preguntas', () => assertFails(qRef(anon('intruso')).get()));
+  await t.test('empezado, el profesor ya no cambia preguntas ni clave', async () => {
+    await assertFails(qRef(google('prof')).set(Q.slice(0, 1)));
+    await assertFails(kRef(google('prof')).child('0/tol').set(50));
+  });
+  await t.test('el alumno guarda y cambia sus respuestas', async () => {
+    await assertSucceeds(answer('al1', 0, 12.5));
+    await assertSucceeds(answer('al1', 0, 13));
+    await assertSucceeds(answer('al1', 1, 0));
+  });
+  await t.test('puede borrar una respuesta', () => assertSucceeds(answer('al1', 1, null)));
+  await t.test('solo números, en preguntas que existan', async () => {
+    await assertFails(answer('al1', 0, 'doce'));
+    await assertFails(answer('al1', 'x', 1));
+  });
+  await t.test('no responde por otro alumno ni lee sus respuestas', async () => {
+    await assertFails(answer('al1', 0, 1, 'al2'));
+    await assertFails(anon('al1').ref(`exams/${EXAM}/answers/al2`).get());
+    await assertSucceeds(anon('al1').ref(`exams/${EXAM}/answers/al1`).get());
+  });
+  await t.test('quien no se ha unido no responde', () => assertFails(answer('intruso', 0, 1)));
+  await t.test('el profesor lee todas las respuestas', () => assertSucceeds(google('prof').ref(`exams/${EXAM}/answers`).get()));
+  await t.test('tras entregar ya no cambia sus respuestas', async () => {
+    await assertSucceeds(anon('al1').ref(`exams/${EXAM}/submitted/al1`).set(TS));
+    await assertFails(answer('al1', 0, 99));
+  });
+  await t.test('con el examen finalizado nadie responde', async () => {
+    await assertSucceeds(setStatus(google('prof'), 'finished', { endedAt: TS }));
+    await assertFails(answer('al2', 0, 5));
+  });
+});

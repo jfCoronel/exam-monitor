@@ -4,6 +4,8 @@ import { t, getLang, locale, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
 import { mountSignIn } from '../signin.js';
 import { mountToolsEditor } from './tools-editor.js';
+import { mountQuizEditor, fmtNum } from './quiz-editor.js';
+import { gradeStudent, roundSig } from '../quiz.js';
 
 const be = createBackend();
 const examId = new URLSearchParams(location.search).get('exam');
@@ -13,6 +15,8 @@ let exam = null;
 let clockOffset = 0;
 let selectedId = null;
 let stopWatch = null;
+let quiz = { questions: [], key: [] }; // preguntas y clave (solo las lee el profesor)
+let answers = null;                     // respuestas de todos: se cargan al finalizar el examen
 /** id -> { id, name, num, joinedAt, online, entered, away: {since, reason}|null, events: [] (orden cronológico) } */
 const students = new Map();
 
@@ -60,7 +64,9 @@ be.onUser((user) => {
   stopWatch = be.watchExam(examId, {
     meta(m) {
       if (!m) { showState('no-access'); return; }
+      const wasFinished = exam?.status === 'finished';
       exam = m;
+      if (m.status === 'finished' && !wasFinished) loadAnswers();
       showState('panel');
       renderHeader();
       renderAll();
@@ -73,6 +79,20 @@ be.onUser((user) => {
 });
 
 mountSignIn($('#signin-box'), be);
+
+// ---------- Preguntas ----------
+async function loadQuiz() {
+  try { quiz = await be.getQuiz(examId); } catch { /* sin preguntas o sin conexión: la tabla sale sin nota */ }
+  renderHeader();
+  renderAll();
+}
+async function loadAnswers() {
+  if (!quiz.questions.length) await loadQuiz();
+  if (!quiz.questions.length) return;
+  try { answers = await be.getAnswers(examId); } catch { answers = null; }
+  renderAll();
+}
+be.ready().then((u) => { if (u && be.isTeacher(u)) loadQuiz(); });
 
 be.onServerOffset((ms) => { clockOffset = ms; });
 be.onConnected((online) => { $('#p-conn').hidden = online; });
@@ -93,6 +113,7 @@ function renderHeader() {
     t('panel.metaDuration', { min: exam.durationMin }),
     exam.status === 'active' ? t('panel.metaEnds', { time: fmtHM(examEndsAt(exam)), grace: fmtDur(GRACE_MS) }) : null,
     t('panel.metaTools', { count: exam.tools.length }),
+    quiz.questions.length ? t('panel.metaQuestions', { count: quiz.questions.length }) : null,
     exam.toleranceMs ? t('panel.metaTolerance', { dur: fmtDur(exam.toleranceMs) }) : null,
   ].filter(Boolean).join(', ');
 
@@ -100,6 +121,8 @@ function renderHeader() {
   $('#btn-end').hidden = exam.status !== 'active';
   // En espera se edita todo con «Editar examen»; empezado, solo duración y herramientas.
   $('#btn-edit').hidden = exam.status !== 'waiting';
+  $('#btn-quiz').hidden = exam.status !== 'waiting';
+  if (exam.status !== 'waiting' && $('#quiz-dialog').open) $('#quiz-dialog').close();
   if (exam.status !== 'waiting' && $('#edit-dialog').open) $('#edit-dialog').close();
   $('#btn-duration').hidden = exam.status !== 'active';
   $('#btn-tools').hidden = exam.status === 'finished';
@@ -170,6 +193,34 @@ $('#edit-form').addEventListener('submit', async (e) => {
     editDialog.close();
   } catch (err) {
     fail(t(`err.${err.code || 'network'}`));
+  } finally { btn.disabled = false; }
+});
+
+// Preguntas (solo en espera: una vez empezado, cambiarlas cambiaría lo que ya han visto los alumnos).
+const quizDialog = $('#quiz-dialog');
+const quizEditor = mountQuizEditor($('#quiz-editor'));
+$('#btn-quiz').addEventListener('click', async () => {
+  $('#quiz-error').hidden = true;
+  try { quiz = await be.getQuiz(examId); } catch { /* se edita lo que ya había */ }
+  quizEditor.setQuiz(quiz);
+  quizDialog.showModal();
+});
+$('#quiz-cancel').addEventListener('click', () => quizDialog.close());
+$('#quiz-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = $('#quiz-error');
+  errEl.hidden = true;
+  const q = quizEditor.read();
+  if (q.error) { errEl.textContent = q.error; errEl.hidden = false; return; }
+  const btn = e.submitter; btn.disabled = true;
+  try {
+    await be.setQuiz(exam.id, q);
+    quiz = q;
+    quizDialog.close();
+    renderHeader();
+  } catch (err) {
+    errEl.textContent = t(`err.${err.code || 'network'}`);
+    errEl.hidden = false;
   } finally { btn.disabled = false; }
 });
 
@@ -311,6 +362,7 @@ function results(s) {
     infractions: sum.infractions,
     fullscreen: count('fullscreen_exit'),
     disconnects: count('disconnected'),
+    grade: answers && quiz.questions.length ? gradeStudent(quiz.questions, quiz.key, answers[s.id], examId, s.id) : null,
   };
 }
 
@@ -330,6 +382,9 @@ const COLS = [
   { key: 'fullscreen', label: 'res.fullscreen', kind: 'n' },
   { key: 'disconnects', label: 'res.disconnects', kind: 'n' },
 ];
+// Con preguntas, la nota va después del resultado (antes de las columnas de vigilancia).
+const SCORE_COL = { key: 'score', label: 'res.score', kind: 'score', get: (r) => r.grade?.score ?? null };
+const cols = () => (answers && quiz.questions.length ? [...COLS.slice(0, 3), SCORE_COL, ...COLS.slice(3)] : COLS);
 const colValue = (c, r) => (c.get ? c.get(r) : r[c.key]);
 
 /** 83 s -> "0:01:23": en el CSV, siempre con horas, para que la hoja de cálculo no lo lea como h:mm. */
@@ -344,11 +399,14 @@ function showValue(c, v) {
     case 'dur': return fmtDur(v);
     case 'pct': return `${v} %`;
     case 'result': return t(`res.r.${v}`);
+    case 'score': return `${fmtNum(roundSig(v, 4))} / ${fmtNum(roundSig(totalPoints(), 4))}`;
     default: return String(v);
   }
 }
+const totalPoints = () => quiz.questions.reduce((a, q) => a + (q.points || 0), 0);
 function csvValue(c, v) {
   if (v == null) return '';
+  if (c.kind === 'score') return fmtNum(roundSig(v, 6));
   switch (c.kind) {
     case 'time': return fmtTime(v);
     case 'dur': return hms(v);
@@ -360,7 +418,7 @@ function csvValue(c, v) {
 // Orden de la tabla: por defecto, el número de orden; al pulsar una columna, por ella (otra vez, al revés).
 let sortKey = 'num', sortDir = 1;
 function sortedResults() {
-  const col = COLS.find((c) => c.key === sortKey);
+  const col = cols().find((c) => c.key === sortKey) || COLS[0];
   const key = (r) => (col.kind === 'result' ? RESULT_ORDER[r.result] : colValue(col, r));
   return [...students.values()].map(results).sort((a, b) => {
     const x = key(a), y = key(b);
@@ -381,7 +439,7 @@ function renderResults() {
   ].join(' · ');
   $('#res-legend').innerHTML = ['res.legInExam', 'res.legAway', 'res.legExits', 'res.legInfractions', 'res.legDisconnects', 'res.legHow']
     .map((k) => `<li>${esc(t(k, { tol: fmtDur(exam.toleranceMs || 0) }))}</li>`).join('');
-  $('#res-head').innerHTML = COLS.map((c) => `
+  $('#res-head').innerHTML = cols().map((c) => `
     <th class="${c.kind === 'text' || c.kind === 'result' ? '' : 'n'}"${c.key === sortKey ? ` aria-sort="${sortDir > 0 ? 'ascending' : 'descending'}"` : ''}>
       <button data-sort="${c.key}">${esc(t(c.label))}${c.key === sortKey ? (sortDir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('');
   const cls = (c, r) => {
@@ -392,7 +450,7 @@ function renderResults() {
   };
   $('#res-body').innerHTML = rows.map((r) => `
     <tr data-id="${esc(r.s.id)}" aria-selected="${r.s.id === selectedId}">
-      ${COLS.map((c) => `<td class="${cls(c, r)}">${esc(showValue(c, colValue(c, r)))}</td>`).join('')}</tr>`).join('');
+      ${cols().map((c) => `<td class="${cls(c, r)}">${esc(showValue(c, colValue(c, r)))}</td>`).join('')}</tr>`).join('');
 }
 
 $('#res-head').addEventListener('click', (e) => {
@@ -403,7 +461,14 @@ $('#res-head').addEventListener('click', (e) => {
 });
 $('#btn-csv-results').addEventListener('click', () => {
   const rows = sortedResults();
-  downloadCsv([COLS.map((c) => t(c.label)), ...rows.map((r) => COLS.map((c) => csvValue(c, colValue(c, r))))], t('res.csvFile'));
+  // Con preguntas, además: por cada una, la respuesta del alumno, la solución con sus datos y los puntos.
+  const qs = answers ? quiz.questions : [];
+  const show = (q, v) => (v == null || Number.isNaN(v) ? '' : q.type === 'mc' ? (q.options[v] ?? '') : fmtNum(roundSig(v, 6)));
+  const head = [...cols().map((c) => t(c.label)),
+    ...qs.flatMap((_, i) => ['res.qAnswer', 'res.qSolution', 'res.qPoints'].map((k) => t(k, { n: i + 1 })))];
+  const body = rows.map((r) => [...cols().map((c) => csvValue(c, colValue(c, r))),
+    ...qs.flatMap((q, i) => { const it = r.grade?.items[i]; return [show(q, it?.answer), show(q, it?.expected), it ? fmtNum(it.points) : '']; })]);
+  downloadCsv([head, ...body], t('res.csvFile'));
 });
 
 // ---------- Render ----------

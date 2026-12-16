@@ -1,0 +1,266 @@
+// Preguntas del examen: lógica sin DOM ni Firebase. La usan el alumno (ver sus datos), el panel
+// (corregir), el editor del profesor (probar) y los tests.
+//
+// Una pregunta (lo que leen los alumnos, /exams/{id}/questions/{i}):
+//   { type: 'num', text, points, unit?, vars?: [{ name, min, max, step } | { name, list: [n, …] }] }
+//   { type: 'mc',  text, points, options: [texto, …] }
+// Su clave (solo el profesor, /exams/{id}/key/{i}):
+//   num: { formula, tol }  (tol en %)        mc: { correct }  (índice de la opción correcta)
+//
+// Los datos de cada alumno no se guardan: salen de un generador pseudoaleatorio con semilla
+// examen + alumno + pregunta, así que el alumno y el panel obtienen siempre los mismos y el alumno
+// no puede elegirlos. Cambiar una pregunta no cambia los datos de las demás.
+
+export const MAX_QUESTIONS = 30;
+export const MAX_OPTIONS = 8;
+export const MAX_VARS = 8;
+export const VAR_RE = /^[A-Za-z_][A-Za-z0-9_]{0,15}$/;
+
+// RTDB devuelve las listas como arrays o como objetos { "0": …, "1": … }: se dejan siempre como arrays.
+const arr = (v) => (v == null ? [] : Array.isArray(v) ? v.filter((x) => x != null)
+  : Object.keys(v).sort((a, b) => a - b).map((k) => v[k]));
+
+/** Preguntas tal como llegan de la base de datos → arrays limpios. */
+export const normQuestions = (raw) => arr(raw).map((q) => ({
+  ...q,
+  vars: q.vars ? arr(q.vars).map((v) => (v.list ? { ...v, list: arr(v.list) } : v)) : undefined,
+  options: q.options ? arr(q.options) : undefined,
+}));
+/** Clave → array con el mismo índice que las preguntas. */
+export const normKey = (raw) => arr(raw);
+/** Respuestas de un alumno → { índice: número }. */
+export const normAnswers = (raw) => (raw ? Object.fromEntries(Object.entries(raw).filter(([, v]) => v != null)) : {});
+
+// ---------- Generador pseudoaleatorio ----------
+function hash32(str) { // FNV-1a
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+/** Números en [0, 1) siempre iguales para la misma semilla (mulberry32). */
+export function seededRandom(seed) {
+  let a = hash32(String(seed));
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const decimals = (n) => { const s = String(n); const i = s.indexOf('.'); return i < 0 ? 0 : s.length - i - 1; };
+
+/** Valores posibles de una variable (para comprobar la definición y para elegir uno). */
+export function varChoices(v) {
+  if (Array.isArray(v.list)) return v.list.filter((n) => Number.isFinite(n));
+  const { min, max, step } = v;
+  if (![min, max, step].every(Number.isFinite) || step <= 0 || max < min) return [];
+  const n = Math.floor((max - min) / step + 1e-9) + 1;
+  if (n > 100000) return [];
+  const d = Math.max(decimals(min), decimals(step));
+  return Array.from({ length: n }, (_, k) => Number((min + k * step).toFixed(d)));
+}
+
+/**
+ * Lo que le toca a un alumno en una pregunta: los valores de sus variables y, en opción múltiple,
+ * el orden en que ve las opciones (índices de las opciones originales).
+ */
+export function variantOf(q, examId, uid, qi) {
+  const rand = seededRandom(`${examId}:${uid}:${qi}`);
+  const values = {};
+  for (const v of q.vars || []) {
+    const c = varChoices(v);
+    values[v.name] = c.length ? c[Math.floor(rand() * c.length)] : NaN;
+  }
+  let order = null;
+  if (q.type === 'mc') {
+    order = (q.options || []).map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  }
+  return { values, order };
+}
+
+// ---------- Fórmulas ----------
+// Números con punto decimal, variables, + − * / ^, paréntesis y funciones; los argumentos, separados por comas.
+// No se usa eval(): la fórmula la escribe el profesor, pero se evalúa también en otros navegadores.
+const FUNCS = {
+  sqrt: Math.sqrt, exp: Math.exp, ln: Math.log, log: Math.log10, log10: Math.log10, abs: Math.abs,
+  sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+  min: Math.min, max: Math.max, pow: Math.pow, round: Math.round, floor: Math.floor, ceil: Math.ceil,
+};
+const CONSTS = { pi: Math.PI, e: Math.E };
+export const RESERVED = new Set([...Object.keys(FUNCS), ...Object.keys(CONSTS)]);
+
+/** Error de fórmula con un código para traducir (quiz.err.<code>) y el trozo que falla. */
+export class FormulaError extends Error {
+  constructor(code, near = '') { super(code); this.code = code; this.near = near; }
+}
+
+function tokenize(src) {
+  const out = [];
+  const re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|([A-Za-z_][A-Za-z0-9_]*)|(\*\*|[-+*/^(),]))/y;
+  let i = 0;
+  const s = String(src);
+  while (i < s.length) {
+    if (/^\s*$/.test(s.slice(i))) break;
+    re.lastIndex = i;
+    const m = re.exec(s);
+    if (!m) throw new FormulaError('char', s.slice(i).trim()[0]);
+    if (m[1] !== undefined) out.push({ t: 'num', v: Number(m[1]) });
+    else if (m[2] !== undefined) out.push({ t: 'id', v: m[2] });
+    else out.push({ t: 'op', v: m[3] === '**' ? '^' : m[3] });
+    i = re.lastIndex;
+  }
+  return out;
+}
+
+/** Compila una fórmula a una función (valores) → número. Lanza FormulaError si está mal escrita. */
+export function compileFormula(src, varNames = []) {
+  const toks = tokenize(src);
+  const known = new Set(varNames);
+  let p = 0;
+  const peek = () => toks[p];
+  const isOp = (v) => peek()?.t === 'op' && peek().v === v;
+  const take = (v) => { if (!isOp(v)) throw new FormulaError(v === ')' ? 'paren' : 'syntax', peek()?.v ?? ''); p++; };
+
+  function expr() {
+    let left = term();
+    while (isOp('+') || isOp('-')) {
+      const op = toks[p++].v, a = left, b = term();
+      left = op === '+' ? (env) => a(env) + b(env) : (env) => a(env) - b(env);
+    }
+    return left;
+  }
+  function term() {
+    let left = unary();
+    while (isOp('*') || isOp('/')) {
+      const op = toks[p++].v, a = left, b = unary();
+      left = op === '*' ? (env) => a(env) * b(env) : (env) => a(env) / b(env);
+    }
+    return left;
+  }
+  function unary() {
+    if (isOp('-')) { p++; const a = unary(); return (env) => -a(env); }
+    if (isOp('+')) { p++; return unary(); }
+    return power();
+  }
+  function power() {
+    const base = primary();
+    if (isOp('^')) { p++; const ex = unary(); return (env) => base(env) ** ex(env); } // asociativa por la derecha
+    return base;
+  }
+  function primary() {
+    const tk = peek();
+    if (!tk) throw new FormulaError('end');
+    if (tk.t === 'num') { p++; return () => tk.v; }
+    if (isOp('(')) { p++; const e = expr(); take(')'); return e; }
+    if (tk.t === 'id') {
+      p++;
+      if (isOp('(')) {
+        const f = FUNCS[tk.v];
+        if (!f) throw new FormulaError('func', tk.v);
+        p++;
+        const args = [];
+        if (!isOp(')')) { args.push(expr()); while (isOp(',')) { p++; args.push(expr()); } }
+        take(')');
+        return (env) => f(...args.map((a) => a(env)));
+      }
+      if (known.has(tk.v)) return (env) => env[tk.v];
+      if (tk.v in CONSTS) return () => CONSTS[tk.v];
+      throw new FormulaError('var', tk.v);
+    }
+    throw new FormulaError('syntax', tk.v);
+  }
+
+  if (!toks.length) throw new FormulaError('empty');
+  const fn = expr();
+  if (p < toks.length) throw new FormulaError('syntax', toks[p].v);
+  return fn;
+}
+
+/** Valor de la fórmula con esos valores (NaN si no se puede calcular). */
+export function evalFormula(src, values) {
+  try { return compileFormula(src, Object.keys(values))(values); } catch { return NaN; }
+}
+
+// ---------- Textos y respuestas ----------
+/** Enunciado con los valores del alumno: {P} → 150. fmt da formato a cada número. */
+export const fillText = (text, values, fmt = String) =>
+  String(text).replace(/\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (m, k) => (k in values ? fmt(values[k]) : m));
+
+/**
+ * Número escrito por el alumno: admite coma o punto decimal, espacios y notación científica
+ * (1,2e3; 1.2E-3; 1,2·10^3; 1,2x10^3). Devuelve null si no es un número.
+ */
+export function parseAnswer(raw) {
+  let s = String(raw ?? '').trim().replace(/\s+/g, '').replace(/−/g, '-');
+  if (!s) return null;
+  s = s.replace(/[·x×*]10\^([+-]?\d+)$/i, 'e$1');
+  if (/^[+-]?\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, ''); // 1.234,5
+  s = s.replace(',', '.');
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(s)) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** ¿Es correcta? Tolerancia relativa en %; si la solución es 0, la tolerancia se toma como absoluta. */
+export function isClose(answer, expected, tolPct) {
+  if (!Number.isFinite(answer) || !Number.isFinite(expected)) return false;
+  const tol = (Math.abs(tolPct) || 0) / 100;
+  return Math.abs(answer - expected) <= (expected === 0 ? tol : Math.abs(expected) * tol) + 1e-12;
+}
+
+/** Solución de una pregunta para un alumno: número (num) o índice de la opción correcta (mc). */
+export function expectedFor(q, k, examId, uid, qi) {
+  if (!k) return null;
+  if (q.type === 'mc') return Number.isInteger(k.correct) ? k.correct : null;
+  return evalFormula(k.formula, variantOf(q, examId, uid, qi).values);
+}
+
+/**
+ * Corrige las respuestas de un alumno. answers: { índice: número }. Devuelve una fila por pregunta
+ * ({ answer, expected, correct, points }) y la puntuación total sobre la máxima.
+ */
+export function gradeStudent(questions, key, answers, examId, uid) {
+  const items = questions.map((q, i) => {
+    const k = key?.[i];
+    const answer = answers?.[i] ?? null;
+    const expected = expectedFor(q, k, examId, uid, i);
+    const correct = answer == null ? false
+      : q.type === 'mc' ? answer === expected : isClose(answer, expected, k?.tol);
+    return { answer, expected, correct, points: correct ? (q.points || 0) : 0 };
+  });
+  const total = questions.reduce((a, q) => a + (q.points || 0), 0);
+  return { items, score: items.reduce((a, x) => a + x.points, 0), total };
+}
+
+/** Número con hasta `sig` cifras significativas, sin ceros de más (para soluciones y datos). */
+export function roundSig(n, sig = 4) {
+  if (!Number.isFinite(n) || n === 0) return n;
+  return Number(n.toPrecision(sig));
+}
+
+/**
+ * Comprueba una pregunta con su clave (lo usa el editor antes de guardar).
+ * Devuelve null si está bien o { code, near? } para quiz.err.<code>.
+ */
+export function checkQuestion(q, k) {
+  if (!String(q.text || '').trim()) return { code: 'text' };
+  if (!(q.points >= 0 && q.points <= 100)) return { code: 'points' };
+  if (q.type === 'mc') {
+    const opts = (q.options || []).filter((o) => String(o).trim());
+    if (opts.length < 2) return { code: 'options' };
+    if (!(Number.isInteger(k?.correct) && String(q.options[k.correct] ?? '').trim())) return { code: 'correct' };
+    return null;
+  }
+  const names = new Set();
+  for (const v of q.vars || []) {
+    if (!VAR_RE.test(v.name) || RESERVED.has(v.name)) return { code: 'varName', near: v.name };
+    if (names.has(v.name)) return { code: 'varDup', near: v.name };
+    names.add(v.name);
+    if (!varChoices(v).length) return { code: 'varRange', near: v.name };
+  }
+  if (!(k?.tol >= 0 && k.tol <= 100)) return { code: 'tol' };
+  try { compileFormula(k?.formula, [...names]); } catch (err) { return { code: err.code, near: err.near }; }
+  return null;
+}

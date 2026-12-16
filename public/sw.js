@@ -4,7 +4,7 @@
 const CACHE = 'exam-monitor-v0.7.10'; // cambia con cada versión (public/version.js)
 const SHELL = [
   './alumno/', './alumno/alumno.js', './alumno/alumno.css',
-  './common.js', './version.js', './backend.js', './firebase-config.js', './styles.css', './manifest.webmanifest',
+  './common.js', './quiz.js', './alumno/quiz-view.js', './version.js', './backend.js', './firebase-config.js', './styles.css', './manifest.webmanifest',
   './i18n/index.js', './i18n/es.js', './i18n/en.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
 ];

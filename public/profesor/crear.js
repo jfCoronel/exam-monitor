@@ -3,6 +3,7 @@ import { t, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
 import { mountSignIn } from '../signin.js';
 import { mountToolsEditor } from './tools-editor.js';
+import { mountQuizEditor } from './quiz-editor.js';
 import { ADMIN_CONTACT } from '../version.js';
 
 const be = createBackend();
@@ -87,6 +88,7 @@ function renderMyExams() {
 
 // ---------- Formulario ----------
 const tools = mountToolsEditor($('#tools-editor'), be);
+const quiz = mountQuizEditor($('#quiz-editor'));
 
 // El texto de aviso por defecto sigue al idioma mientras el profesor no lo edite.
 const alertEl = $('#f-alert');
@@ -107,6 +109,8 @@ $('#create-form').addEventListener('submit', async (e) => {
 
   const { tools: list, error } = tools.read();
   if (error) return fail(error);
+  const q = quiz.read();
+  if (q.error) { $('#quiz-box').open = true; return fail(q.error); }
 
   const btn = e.submitter; btn.disabled = true;
   try {
@@ -115,6 +119,9 @@ $('#create-form').addEventListener('submit', async (e) => {
       toleranceMs: Number($('#f-tolerance').value) * 1000,
       alertText: alertEl.value.trim().slice(0, 300) || t('create.alertDefault'),
     });
+    // Las preguntas van aparte (las reglas exigen que el examen ya exista). Si fallan, el profesor
+    // las puede volver a poner desde el panel mientras el examen esté en espera.
+    if (q.questions.length) await be.setQuiz(exam.id, q).catch(() => alert(t('quiz.saveFailed')));
     location.replace(`panel.html?exam=${encodeURIComponent(exam.id)}`); // Atrás vuelve a la lista, no al formulario
   } catch (err) {
     fail(t(`err.${err.code || 'network'}`));

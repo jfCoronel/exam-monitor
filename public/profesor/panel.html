@@ -55,6 +55,7 @@
         <button class="btn-primary btn-big" id="btn-start" hidden data-i18n="panel.start">Iniciar examen</button>
         <span class="clock-t" id="p-clock" hidden></span>
         <button id="btn-edit" hidden data-i18n="panel.edit">Editar examen</button>
+        <button id="btn-quiz" hidden data-i18n="panel.quiz">Preguntas</button>
         <button id="btn-duration" hidden data-i18n="panel.duration">Cambiar duración</button>
         <button id="btn-tools" hidden data-i18n="panel.tools">Cambiar herramientas</button>
         <button class="btn-danger" id="btn-end" hidden data-i18n="panel.end">Finalizar examen</button>
@@ -172,6 +173,20 @@
       <div class="row">
         <button type="submit" class="btn-primary" data-i18n="panel.toolsSave">Guardar</button>
         <button type="button" id="edit-cancel" data-i18n="panel.toolsCancel">Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Preguntas del examen (solo en espera) -->
+  <dialog class="tools-dialog" id="quiz-dialog" aria-labelledby="quiz-title">
+    <form class="stack" id="quiz-form" novalidate>
+      <h2 id="quiz-title" data-i18n="panel.quizTitle">Preguntas</h2>
+      <p class="small" data-i18n="quiz.sectionHint"></p>
+      <div id="quiz-editor"></div>
+      <p class="error" id="quiz-error" role="alert" hidden></p>
+      <div class="row">
+        <button type="submit" class="btn-primary" data-i18n="panel.toolsSave">Guardar</button>
+        <button type="button" id="quiz-cancel" data-i18n="panel.toolsCancel">Cancelar</button>
       </div>
     </form>
   </dialog>

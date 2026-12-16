@@ -2,6 +2,7 @@
 // la app, contra los emuladores de Auth y RTDB. Ejecutar con `npm run smoke`.
 import { createBackend } from '../public/backend.js';
 import { isInfraction } from '../public/common.js';
+import { variantOf, gradeStudent } from '../public/quiz.js';
 import { seedEmulator } from './seed-emulator.js';
 
 let failed = 0;
@@ -97,8 +98,39 @@ ok(await rejects(al.sendEvent(exam.id, { clientId: id(), type: 'exam_enter' }), 
 await prof.setDuration(exam.id, 120);
 ok(await waitFor(() => alMeta?.durationMin === 120), 'el profesor cambia la duración y el alumno la recibe');
 
+// ---------- Preguntas (en espera) ----------
+const QUIZ = {
+  questions: [
+    { type: 'num', text: 'Aire a {P} kPa en {V} m³', points: 2, unit: 'kg', vars: [{ name: 'P', min: 100, max: 300, step: 10 }, { name: 'V', list: [0.5, 1, 2] }] },
+    { type: 'mc', text: '¿Unidad de la entalpía específica?', points: 1, options: ['kJ/kg', 'kJ', 'kW'] },
+  ],
+  key: [{ formula: 'P*V/(0.287*293.15)', tol: 1 }, { correct: 0 }],
+};
+await prof.setQuiz(exam.id, QUIZ);
+const q0 = await prof.getQuiz(exam.id);
+ok(q0.questions.length === 2 && q0.questions[0].vars[1].list.length === 3 && q0.key[0].tol === 1, 'el profesor guarda y relee preguntas y clave');
+let alQs = null, qErr = null;
+const stopQs = al.watchQuestions(exam.id, (l) => { alQs = l; }, (e) => { qErr = e; });
+ok(await waitFor(() => qErr?.code === 'permission'), 'en la sala de espera el alumno no ve las preguntas');
+stopQs();
+ok(await rejects(al.saveAnswer(exam.id, 0, 1)), 'en espera el alumno no puede responder');
+
 // ---------- Examen en curso ----------
 await prof.startExam(exam.id);
+ok(await rejects(prof.setQuiz(exam.id, QUIZ)), 'empezado, el profesor ya no cambia las preguntas');
+al.watchQuestions(exam.id, (l) => { alQs = l; });
+ok(await waitFor(() => alQs?.length === 2), 'empezado, el alumno recibe las preguntas');
+ok(await rejects(al.getQuiz(exam.id)), 'el alumno no puede leer la clave');
+const { values } = variantOf(alQs[0], exam.id, alUid, 0);
+const mine = values.P * values.V / (0.287 * 293.15);
+await al.saveAnswer(exam.id, 0, Number(mine.toPrecision(4)));
+await al.saveAnswer(exam.id, 1, 1);
+await al.saveAnswer(exam.id, 1, 0); // cambia de opinión
+let alAns = null;
+al.watchMyAnswers(exam.id, (a) => { alAns = a; });
+ok(await waitFor(() => alAns?.[1] === 0), 'el alumno guarda y cambia sus respuestas');
+const g = gradeStudent(q0.questions, q0.key, (await prof.getAnswers(exam.id))[alUid], exam.id, alUid);
+ok(g.score === 3 && g.total === 3, `el panel corrige con los datos del alumno (${g.score}/${g.total})`);
 ok(await rejects(prof.editExam(exam.id, { ...EXAM_INPUT, name: 'Tarde' })), 'empezado, ya no se puede editar la configuración');
 ok(await waitFor(() => alMeta?.status === 'active' && alMeta.startedAt > 0), 'el alumno recibe el inicio del examen');
 
@@ -163,6 +195,7 @@ ok(await rejects(intruso.finishExam(exam.id, exam.code)), 'otro profesor no pued
 
 // ---------- Fin ----------
 await prof.finishExam(exam.id, exam.code);
+ok(await rejects(crowd[0].saveAnswer(exam.id, 0, 1)), 'con el examen finalizado no se puede responder');
 ok(await waitFor(() => alMeta?.status === 'finished'), 'el alumno recibe el fin del examen');
 ok(await rejects(prof.setDuration(exam.id, 30)), 'con el examen finalizado no se cambia la duración');
 ok(await rejects(prof.setTools(exam.id, [PS])), 'ni las herramientas');

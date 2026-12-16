@@ -1,6 +1,7 @@
 import { $, esc, uid, fmtClock, fmtDur, fmtTime, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel, toolUrlFor, isGoogleForm, prepareFormFrame } from '../common.js';
 import { t, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
+import { mountQuizView } from './quiz-view.js';
 
 const SESSION_KEY = 'examMonitor.alumno';
 const NAME_KEY = 'examMonitor.ultimoNombre';
@@ -21,6 +22,10 @@ let away = null;          // { since, reason } mientras está fuera
 let queue = [];           // eventos pendientes de confirmar por el servidor (sobreviven a recargas)
 let myEvents = {};        // eventos propios ya guardados en el servidor: clientId -> evento
 let stopMyEvents = null;
+let quizView = null;      // pestaña «Preguntas» (si el examen tiene preguntas)
+let quizQuestions = [];
+let stopQuiz = null;      // suscripciones a preguntas y respuestas propias
+const QUIZ_KEY = '__preguntas'; // clave de la pestaña de preguntas (las de herramientas son URLs)
 
 function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
 const queueKey = () => `examMonitor.cola.${session?.examId}`;
@@ -51,6 +56,7 @@ function show(name) {
 }
 
 function render() {
+  quizView?.setLocked(!examOpen());
   if (!session || !exam) return show(session ? 'loading' : 'join');
   if (submittedAt || exam.status === 'finished' || timeOver()) { stopMonitoring(); renderDone(); return show('done'); }
   if (exam.status === 'active' && entered) { renderExamBar(); startMonitoring(); return show('exam'); }
@@ -126,6 +132,7 @@ function startSession() {
     if (!m) return resetSession(); // el profesor ha borrado el examen
     exam = m;
     presence.setActive(examOpen());
+    if (exam.status !== 'waiting' && !stopQuiz) watchQuiz(); // las reglas no dejan leerlas en espera
     if (exam.status === 'active' && entered) syncTools();
     render();
   }, (err) => { if (err.code === 'permission') resetSession(); });
@@ -136,7 +143,30 @@ function startSession() {
   queue.forEach(deliver); // reenvío de lo que quedó pendiente antes de recargar
 }
 
+/** Preguntas y respuestas propias, en vivo. Sin preguntas, no hay pestaña. */
+function watchQuiz() {
+  const examId = session.examId;
+  if (!quizView) {
+    const pane = document.createElement('div');
+    pane.className = 'quiz-pane';
+    pane.id = 'quiz-pane';
+    pane.hidden = true;
+    $('#tool-area').prepend(pane);
+    quizView = mountQuizView(pane, { examId, uid: be.currentUser().uid, save: (qi, v) => be.saveAnswer(examId, qi, v) });
+  }
+  const offQ = be.watchQuestions(examId, (list) => {
+    const had = quizQuestions.length;
+    quizQuestions = list;
+    quizView.setQuestions(list);
+    if (entered && exam?.status === 'active' && had !== list.length) syncTools();
+  }, () => {});
+  const offA = be.watchMyAnswers(examId, (a) => quizView.setAnswers(a));
+  stopQuiz = () => { offQ(); offA(); };
+}
+
 function stopSession() {
+  stopQuiz?.(); stopQuiz = null; quizQuestions = [];
+  if (quizView) { $('#quiz-pane')?.remove(); quizView = null; }
   stopMeta?.(); stopMeta = null;
   stopMyEvents?.(); stopMyEvents = null; myEvents = {};
   presence?.stop(); presence = null;
@@ -197,6 +227,8 @@ async function goFullscreen() {
 // ---------- Terminar el examen ----------
 // Confirmación dentro de la página: un confirm() del navegador podría sacarle de pantalla completa.
 $('#btn-submit').addEventListener('click', () => {
+  const unsaved = quizView?.unsaved > 0;
+  $('#submit-unsaved').hidden = !unsaved;
   $('#submit-dialog').hidden = false;
   $('#btn-submit-no').focus();
 });
@@ -236,6 +268,8 @@ function keysOf(tools) {
 }
 
 function showPanes() {
+  const qp = $('#quiz-pane');
+  if (qp) qp.hidden = currentKey !== QUIZ_KEY;
   panes.forEach((p, k) => {
     if (!p.frame) return;
     p.frame.hidden = k !== currentKey;
@@ -254,6 +288,7 @@ function loadPane(p) {
 
 function selectTool(key) {
   currentKey = key;
+  if (key === QUIZ_KEY) { showPanes(); return; }
   const p = panes.get(key);
   if (p && !p.frame) {
     const f = document.createElement('iframe');
@@ -308,6 +343,16 @@ function syncTools() {
 
   const tabs = $('#tool-tabs');
   tabs.innerHTML = '';
+  const hasQuiz = quizQuestions.length > 0;
+  if (hasQuiz) {
+    const b = document.createElement('button');
+    b.setAttribute('role', 'tab');
+    b.dataset.key = QUIZ_KEY;
+    b.className = 'tab-quiz';
+    b.textContent = t('exam.quizTab');
+    b.addEventListener('click', () => selectTool(QUIZ_KEY));
+    tabs.append(b);
+  }
   keys.forEach((k, i) => {
     const b = document.createElement('button');
     b.setAttribute('role', 'tab');
@@ -318,7 +363,8 @@ function syncTools() {
   });
 
   $('#tool-area').querySelector('.tool-empty')?.remove();
-  if (!keys.length) {
+  if (hasQuiz && (currentKey === QUIZ_KEY || !panes.has(currentKey))) selectTool(QUIZ_KEY);
+  else if (!keys.length) {
     currentKey = null;
     $('#tool-area').insertAdjacentHTML('beforeend',
       `<div class="tool-empty"><h2>${esc(t('exam.noToolsTitle'))}</h2><p>${esc(t('exam.noToolsText'))}</p></div>`);
@@ -513,6 +559,9 @@ document.addEventListener('langchange', () => {
   render();
   if (notice) renderNotice();
   if (monitoring()) { panes.forEach(renderPaneTexts); syncToolsEmptyText(); }
+  quizView?.renderTexts();
+  const qt = document.querySelector('.tab-quiz');
+  if (qt) qt.textContent = t('exam.quizTab');
   setAwayTitle(!!away);
   const pill = $('#bar-conn');
   if (pill.dataset.online) pill.textContent = t(pill.dataset.online === 'true' ? 'conn.online' : 'conn.offline');

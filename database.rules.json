@@ -243,6 +243,85 @@
             ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('exams/' + $examId + '/students/' + $uid).exists() && root.child('exams/' + $examId + '/meta/status').val() === 'active' && now <= root.child('exams/' + $examId + '/meta/startedAt').val() + root.child('exams/' + $examId + '/meta/durationMin').val() * 60000 + 120000",
             ".validate": "newData.val() === now"
           }
+        },
+        "questions": {
+          ".read": "auth != null && root.child('exams/' + $examId + '/students/' + auth.uid).exists() && root.child('exams/' + $examId + '/meta/status').val() !== 'waiting'",
+          ".write": "auth != null && root.child('exams/' + $examId + '/meta/ownerUid').val() === auth.uid && root.child('exams/' + $examId + '/meta/status').val() === 'waiting'",
+          "$i": {
+            ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['type', 'text', 'points'])",
+            "type": {
+              ".validate": "newData.val() === 'num' || newData.val() === 'mc'"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 4000"
+            },
+            "points": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "unit": {
+              ".validate": "newData.isString() && newData.val().length <= 30"
+            },
+            "vars": {
+              "$v": {
+                ".validate": "$v.matches(/^[0-9]$/) && newData.hasChild('name')",
+                "name": {
+                  ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z_][A-Za-z0-9_]{0,15}$/)"
+                },
+                "min": {
+                  ".validate": "newData.isNumber()"
+                },
+                "max": {
+                  ".validate": "newData.isNumber()"
+                },
+                "step": {
+                  ".validate": "newData.isNumber() && newData.val() > 0"
+                },
+                "list": {
+                  "$n": {
+                    ".validate": "$n.matches(/^[0-9]{1,2}$/) && newData.isNumber()"
+                  }
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "options": {
+              "$o": {
+                ".validate": "$o.matches(/^[0-9]$/) && newData.isString() && newData.val().length <= 500"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "key": {
+          ".write": "auth != null && root.child('exams/' + $examId + '/meta/ownerUid').val() === auth.uid && root.child('exams/' + $examId + '/meta/status').val() === 'waiting'",
+          "$i": {
+            ".validate": "$i.matches(/^[0-9]{1,2}$/)",
+            "formula": {
+              ".validate": "newData.isString() && newData.val().length <= 1000"
+            },
+            "tol": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+            },
+            "correct": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "answers": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            "$q": {
+              ".write": "auth != null && auth.uid === $uid && root.child('exams/' + $examId + '/students/' + $uid).exists() && root.child('exams/' + $examId + '/meta/status').val() === 'active' && !root.child('exams/' + $examId + '/submitted/' + $uid).exists() && now <= root.child('exams/' + $examId + '/meta/startedAt').val() + root.child('exams/' + $examId + '/meta/durationMin').val() * 60000 + 120000",
+              ".validate": "$q.matches(/^[0-9]{1,2}$/) && newData.isNumber()"
+            }
+          }
         }
       }
     }
