@@ -73,6 +73,8 @@
 .qv-card h3 { font-size: 1.0625rem; margin-bottom: 8px; }
 .qv-text { font-size: 1.0625rem; line-height: 1.55; margin: 0 0 14px; }
 .qv-answer { display: flex; align-items: center; gap: 10px; }
+.qv-gaps { line-height: 2.2; }
+.quiz-sheet input.qv-gap { display: inline-block; width: 12ch; min-width: 0; padding: 2px 6px; margin: 0 4px; font-size: 1rem; vertical-align: baseline; }
 .qv-answer input { max-width: 18ch; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .qv-unit { font-weight: 700; }
 .qv-options { display: grid; gap: 8px; }
@@ -84,3 +86,7 @@
 .qv-state[data-state="saved"] { color: var(--ok); }
 .qv-state[data-state="invalid"], .qv-state[data-state="error"] { color: var(--bad); }
 .tab-quiz { font-weight: 700; }
+.qv-submit { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.qv-ask { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.qv-confirm { padding: 16px; border: 1px solid var(--pen); border-radius: var(--r-sm); background: var(--pen-soft); }
+.qv-submitted { font-weight: 700; color: var(--ok); margin: 0; }

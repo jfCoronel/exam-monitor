@@ -41,11 +41,14 @@ database.rules.json     Reglas de seguridad de RTDB: toda la validación "de ser
 public/backend.js       Única capa que habla con Firebase (sin DOM)
 public/firebase-config.js  Config web (pública) y de emuladores
 public/common.js        Utilidades: esc(), formatos, isInfraction(), textos de eventos
+public/quiz.js          Preguntas propias, lógica pura (sin DOM): datos aleatorios, fórmulas, huecos, corrección
 public/i18n/            index.js (t, applyI18n, selector), es.js, en.js
-public/alumno/          PWA del alumno (unirse, sala de espera, examen, monitor de foco)
+public/alumno/          PWA del alumno (unirse, sala de espera, examen, monitor de foco; quiz-view.js: pestaña «Preguntas»)
 public/signin.js        Acceso del profesor (Google, o correo y contraseña con verificación); lo usan profesor/ y admin/
-public/profesor/        Acceso + crear examen (index.html, crear.js), panel en vivo (panel.*),
-                        editor de herramientas compartido (tools-editor.js: filas, favoritas, «Probar»)
+public/profesor/        Acceso, lista de exámenes y «Nuevo examen» (index.html, crear.js: solo el nombre),
+                        página del examen para prepararlo y supervisarlo (panel.*),
+                        editor de herramientas compartido (tools-editor.js: filas, favoritas, «Probar»),
+                        editor de preguntas (quiz-editor.js)
 public/sw.js            Service worker (red primero, caché de respaldo); rutas relativas
 public/admin/           Administración: solicitudes y profesores autorizados
 public/ayuda/           Guías para el profesor (google-forms.html: exámenes con Google Forms; textos `guide.*`)
@@ -53,7 +56,7 @@ public/version.js       Versión de la app (única fuente; se muestra en el pie)
 scripts/smoke-test.js   E2E con backend.js en Node
 scripts/seed-emulator.js  Datos de partida en el emulador (admin y profesor de prueba)
 scripts/dev-server.js   Servidor estático de desarrollo
-test/                   rules.test.js (emulador), i18n.test.js, version.test.js
+test/                   rules.test.js (emulador), quiz.test.js, i18n.test.js, version.test.js
 ```
 
 Todas las rutas son **relativas** (la app funciona en un dominio propio, en un subdirectorio y en local).
@@ -63,7 +66,11 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
 ```
 /codes/{code}                      { examId, ownerUid }        solo exámenes no finalizados
 /exams/{examId}/meta               { name, durationMin, mode, tools[], toleranceMs, alertText,
-                                     status, code, ownerUid, createdAt, startedAt?, endedAt? }
+                                     status, code, ownerUid, createdAt, startedAt?, endedAt?, shuffle? }
+/exams/{examId}/questions/{i}      { type: num|mc|gap, text, points, unit?, vars?[], options?[] }
+/exams/{examId}/key/{i}            num { formula, tol } · mc { correct } · gap { tol, gaps[] }   solo el profesor
+/exams/{examId}/answers/{uid}/{i}  número (num, mc) | { hueco: texto } (gap)
+/exams/{examId}/quizSubmitted/{uid} ts                         entregó las preguntas (una sola vez)
 /exams/{examId}/lastNum            n                           último número de orden asignado
 /exams/{examId}/students/{uid}     { name, code, num, joinedAt }   num = número de orden (1, 2, 3…)
 /exams/{examId}/presence/{uid}     { online, changedAt }       onDisconnect() lo pone a false
@@ -79,12 +86,14 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
 `emailKey` = correo en minúsculas con `.` → `,` (`emailKey()` en backend.js; las reglas hacen lo mismo con
 `auth.token.email.toLowerCase().replace('.', ',')`).
 
-- **Favoritas**: en crear examen, casillas para añadir con un clic las herramientas de siempre; la ☆ de
+- **Favoritas**: en el diálogo «Herramientas» del panel, casillas para añadir con un clic las herramientas de siempre; la ☆ de
   cada fila guarda o quita. Sin el nodo (`null`) se ofrecen fProperties y pSolver (`DEFAULT_FAVORITES`
   en tools-editor.js); la lista vacía se guarda como `false` para no volver a las de por defecto.
 - `status`: `waiting → active → finished` (o `waiting → finished`). Nunca vuelve atrás.
-- **En espera** (`waiting`) el profesor puede cambiar toda la configuración salvo `code` y `mode` («Editar examen» en el
-  panel, `editExam()`): así se prepara en el despacho y se empieza en el aula. La lista de exámenes muestra el estado
+- **En espera** (`waiting`) el profesor puede cambiar toda la configuración salvo `code` y `mode` («Datos generales» en el
+  panel, `editExam()`): así se prepara en el despacho y se empieza en el aula. «Nuevo examen» pide solo el nombre y
+  lo crea en espera (90 min, 3 s, sin herramientas); se prepara en el panel con «Datos generales», «Herramientas (n)»
+  y «Preguntas (n)»: una sola página para preparar y aplicar el examen. La lista de exámenes muestra el estado
   (lo lee de cada `meta`) y pone primero los que están en espera. Una vez empezado, la configuración es inmutable salvo
   `durationMin` y `tools`, que el profesor
   puede cambiar hasta que el examen esté `finished` («Cambiar duración» y «Cambiar herramientas» en el
@@ -104,6 +113,34 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
   `away_end` con `durationMs >= toleranceMs`, o un `page_leave`.
 - `type` y `reason` son códigos independientes del idioma. `reason`: `hidden`, `blur`, `extension` (y, en
   exámenes antiguos del modo ventana, `window` y `tool:<nombre>`). Se traducen al mostrarlos.
+
+## Preguntas propias (public/quiz.js)
+
+Ejercicios cortos dentro de la app, sin depender de un LMS: pensados también como prueba de clase de
+10 minutos al cerrar un bloque. Tres tipos: **numérica** (fórmula con tolerancia en %), **opción múltiple**
+(orden de opciones distinto para cada alumno) y **rellenar huecos** (`[[agua; H2O]]` acepta cualquiera, separadas por punto y coma como las listas de variables porque la coma es decimal;
+sin distinguir mayúsculas ni tildes; `[[= P*V/R]]` es un resultado numérico con la tolerancia de la
+pregunta; cada hueco vale lo mismo). Con variables (`{P}` en el enunciado; rango o lista), cada alumno
+recibe datos distintos: semilla `${examId}:${uid}:${i}` (FNV-1a + mulberry32), así el panel reproduce los
+datos para corregir sin guardarlos. Con `meta.shuffle`, cada alumno ve las preguntas en otro orden
+(`questionOrder()`, semilla `…:orden`); el alumno las numera por posición, el panel y el CSV por el orden del profesor.
+
+- Las fórmulas se evalúan con un analizador propio (sin `eval`).
+- Preguntas, clave y `shuffle` solo se cambian en espera. El alumno lee las preguntas desde que empieza
+  el examen; la clave, nunca. Respuestas: las suyas, con el examen en marcha, sin haber entregado y en plazo
+  (mismas condiciones que los eventos). Se guardan al escribir (`saveAnswer(examId, 'i' | 'i/hueco', v)`).
+- La nota se calcula en el panel al finalizar (`gradeStudent()`): columna «Nota» y, en el CSV, respuesta,
+  solución y puntos de cada pregunta. El alumno no ve ni la solución ni la nota.
+- **Entregar preguntas** (botón al final de la pestaña, confirmación dentro de la página): `quiz_submit` y
+  `/quizSubmitted/{uid}` en una sola escritura (`submitQuiz()`); desde ahí las reglas rechazan sus respuestas, pero
+  sigue en el examen, con las herramientas y supervisado. Antes de entregar se guarda lo pendiente. El panel lo
+  muestra en la tarjeta y en la columna «Preguntas entregadas».
+- **Hojas de revisión** (`profesor/review.js`): en los resultados, «Revisión» en cada fila y «Hojas de revisión»
+  para todos. Cada pregunta como la vio el alumno (sus datos, el orden de sus opciones, en qué posición la vio), su
+  respuesta, la correcta y los puntos; «Imprimir o guardar en PDF» (CSS de impresión, una hoja por página). Borrar un
+  examen con preguntas ya empezado avisa de que se borran las respuestas.
+- «Duplicar examen» (panel, en cualquier estado): crea otro examen en espera con la misma configuración,
+  herramientas, preguntas y `shuffle`, y otro código (`duplicateExam()`).
 
 ## Permisos de profesor
 
@@ -128,7 +165,7 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
 ## Eventos
 
 Tipos: `exam_enter`, `away_start`, `away_end`, `fullscreen_exit`, `page_leave`, `disconnected`,
-`reconnected`, `exam_submit`. Solo se aceptan con el examen `active`, del propio alumno y si no ha terminado.
+`reconnected`, `exam_submit`, `quiz_submit`. Solo se aceptan con el examen `active`, del propio alumno y si no ha terminado.
 
 - `exam_submit`: botón «Terminar examen» de la barra (confirmación dentro de la página, no `confirm()`).
   Se escribe junto con `/submitted/{uid}` en una sola actualización; desde ahí las reglas rechazan
@@ -207,7 +244,7 @@ de Google **sí** abrió otra pestaña (sin averiguar cómo); por eso la ayuda p
 que quita el botón. El envío del formulario funciona con `credentialless` y `sandbox` (comprobado).
 
 Desde la página no se sabe si un iframe está bloqueado (dispara `load` con la página de error y sus
-cabeceras no se pueden leer): el profesor lo comprueba con «Probar» en crear examen, que abre una
+cabeceras no se pueden leer): el profesor lo comprueba con «Probar» en el diálogo «Herramientas», que abre una
 vista previa. Al alumno solo se le avisa, con «Reintentar», si la herramienta no carga en 20 s
 (`TOOL_LOAD_MS` en alumno.js).
 

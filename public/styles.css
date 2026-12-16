@@ -126,6 +126,9 @@ legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
 .q-answer { display: grid; grid-template-columns: 3fr 1fr 1fr; gap: 8px; }
 .q-answer label { font-weight: 400; font-size: .875rem; margin: 0; }
 .q-formula { font-family: ui-monospace, monospace; }
+.q-answer.only-tol { grid-template-columns: 1fr; max-width: 12rem; }
+.check { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 0 0 12px; }
+.check input { width: auto; margin: 0; }
 .q-check { padding: 8px 12px; border-radius: var(--r-sm); background: var(--ok-soft); }
 .q-check.error { background: var(--bad-soft); color: var(--bad); }
 .q-check em { font-style: normal; }

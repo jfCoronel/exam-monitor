@@ -57,51 +57,15 @@
       <form class="sheet stack" id="create-form" novalidate hidden>
         <div><a href="#" data-i18n="create.back">← Volver a tus exámenes</a></div>
         <h1 data-i18n="create.title">Crear examen</h1>
+        <p class="hint" data-i18n="create.nextHint"></p>
 
         <div>
           <label for="f-name" data-i18n="create.name">Nombre del examen</label>
           <input type="text" id="f-name" required maxlength="120" data-i18n-attr="placeholder:create.namePh">
         </div>
 
-        <div>
-          <label for="f-duration"><span data-i18n="create.duration">Duración</span> <span class="hint" data-i18n="create.durationHint">En minutos</span></label>
-          <input type="number" id="f-duration" min="1" max="600" value="90" required style="max-width: 10ch">
-        </div>
-
-        <fieldset>
-          <legend data-i18n="create.tools">Herramientas permitidas</legend>
-          <div id="tools-editor"></div>
-        </fieldset>
-
-        <details id="quiz-box">
-          <summary data-i18n="quiz.section">Preguntas (opcional)</summary>
-          <div class="stack" style="margin-top: 16px">
-            <p class="hint" data-i18n="quiz.sectionHint"></p>
-            <div id="quiz-editor"></div>
-          </div>
-        </details>
-
-        <details>
-          <summary data-i18n="create.alerts">Avisos y tolerancia</summary>
-          <div class="stack" style="margin-top: 16px">
-            <div>
-              <label for="f-tolerance"><span data-i18n="create.tolerance">Tolerancia antes de contar incidencia</span> <span class="hint" data-i18n="create.toleranceHint">Evita avisos por un clic accidental</span></label>
-              <select id="f-tolerance" style="max-width: 24ch">
-                <option value="0" data-i18n="create.tolNone">Ninguna</option>
-                <option value="3" selected data-i18n="create.tol3">3 segundos</option>
-                <option value="5" data-i18n="create.tol5">5 segundos</option>
-                <option value="10" data-i18n="create.tol10">10 segundos</option>
-              </select>
-            </div>
-            <div>
-              <label for="f-alert" data-i18n="create.alertText">Mensaje que ve el alumno al volver</label>
-              <textarea id="f-alert" maxlength="300"></textarea>
-            </div>
-          </div>
-        </details>
-
         <p class="error" id="create-error" role="alert" hidden></p>
-        <div><button type="submit" class="btn-primary btn-big" data-i18n="create.submit">Crear examen</button></div>
+        <div><button type="submit" class="btn-primary btn-big" data-i18n="create.submit">Crear y preparar</button></div>
       </form>
     </div>
   </main>

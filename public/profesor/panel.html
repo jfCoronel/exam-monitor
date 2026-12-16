@@ -50,15 +50,17 @@
           <span class="muted" id="p-meta"></span>
           <span class="pill warn" id="p-conn" hidden data-i18n="panel.offline">Panel sin conexión, reconectando</span>
         </div>
+        <p class="hint" id="p-prepare" hidden data-i18n="panel.prepare"></p>
       </div>
       <div class="row">
         <button class="btn-primary btn-big" id="btn-start" hidden data-i18n="panel.start">Iniciar examen</button>
         <span class="clock-t" id="p-clock" hidden></span>
-        <button id="btn-edit" hidden data-i18n="panel.edit">Editar examen</button>
-        <button id="btn-quiz" hidden data-i18n="panel.quiz">Preguntas</button>
+        <button id="btn-edit" hidden data-i18n="panel.edit">Datos generales</button>
+        <button id="btn-tools" hidden></button>
+        <button id="btn-quiz" hidden></button>
         <button id="btn-duration" hidden data-i18n="panel.duration">Cambiar duración</button>
-        <button id="btn-tools" hidden data-i18n="panel.tools">Cambiar herramientas</button>
         <button class="btn-danger" id="btn-end" hidden data-i18n="panel.end">Finalizar examen</button>
+        <button id="btn-duplicate" data-i18n="panel.duplicate">Duplicar examen</button>
         <button id="btn-project" data-i18n="panel.project">Proyectar código</button>
         <button class="btn-quiet" id="btn-delete" data-i18n="panel.delete">Borrar examen</button>
       </div>
@@ -107,7 +109,10 @@
     <section class="results" id="results" hidden>
       <div class="row spread">
         <h2 data-i18n="res.title">Resultados</h2>
-        <button class="btn-primary" id="btn-csv-results" data-i18n="res.csv">Exportar tabla (CSV)</button>
+        <div class="row">
+          <button id="btn-review-all" hidden data-i18n="rv.all">Hojas de revisión</button>
+          <button class="btn-primary" id="btn-csv-results" data-i18n="res.csv">Exportar tabla (CSV)</button>
+        </div>
       </div>
       <p class="muted small" id="res-summary"></p>
       <div class="table-wrap">
@@ -195,7 +200,7 @@
   <dialog class="tools-dialog" id="tools-dialog" aria-labelledby="tools-title">
     <form class="stack" id="tools-form" novalidate>
       <h2 id="tools-title" data-i18n="panel.toolsTitle">Herramientas permitidas</h2>
-      <p class="small" data-i18n="panel.toolsText"></p>
+      <p class="small" id="tools-text" data-i18n="panel.toolsText"></p>
       <div id="tools-editor"></div>
       <p class="error" id="tools-error" role="alert" hidden></p>
       <div class="row">
@@ -206,5 +211,13 @@
   </dialog>
 
   <script type="module" src="panel.js"></script>
+  <!-- Hojas de revisión: cada pregunta como la vio el alumno, su respuesta y la correcta -->
+  <dialog class="tools-dialog review-dialog" id="review-dialog" aria-label="Revisión" data-i18n-attr="aria-label:rv.all">
+    <div id="review-body"></div>
+    <div class="row no-print">
+      <button type="button" class="btn-primary" id="review-print" data-i18n="rv.print">Imprimir o guardar en PDF</button>
+      <button type="button" id="review-close" data-i18n="rv.close">Cerrar</button>
+    </div>
+  </dialog>
 </body>
 </html>

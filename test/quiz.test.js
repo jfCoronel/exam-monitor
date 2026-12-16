@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   seededRandom, varChoices, variantOf, compileFormula, evalFormula, fillText, parseAnswer, isClose,
-  gradeStudent, checkQuestion, roundSig,
+  gradeStudent, checkQuestion, roundSig, questionOrder, splitGaps, joinGaps, gapParts, normText,
 } from '../public/quiz.js';
 
 const Q_GAS = {
@@ -122,4 +122,47 @@ test('checkQuestion detecta los errores del editor', () => {
   assert.equal(checkQuestion({ ...Q_GAS, vars: [{ name: 'P', min: 3, max: 1, step: 1 }] }, K_GAS).code, 'varRange');
   assert.equal(checkQuestion({ ...Q_MC, options: ['solo una', ''] }, K_MC).code, 'options');
   assert.equal(checkQuestion(Q_MC, { correct: 7 }).code, 'correct');
+});
+
+test('questionOrder: sin mezclar, el del profesor; mezclado, uno por alumno y siempre el mismo', () => {
+  assert.deepEqual(questionOrder(4, 'ex', 'a', false), [0, 1, 2, 3]);
+  const a = questionOrder(6, 'ex', 'a', true);
+  assert.deepEqual(questionOrder(6, 'ex', 'a', true), a);
+  assert.deepEqual([...a].sort(), [0, 1, 2, 3, 4, 5]);
+  const distintos = new Set(Array.from({ length: 20 }, (_, i) => questionOrder(6, 'ex', `al${i}`, true).join()));
+  assert.ok(distintos.size > 10, `20 alumnos deberían tener órdenes casi todos distintos (${distintos.size})`);
+});
+
+test('huecos: del texto del profesor a texto + clave, y vuelta', () => {
+  const raw = 'Se mide en [[kJ/kg; kJ·kg^-1]] y vale [[= P*2]] kPa o [[3,5]]';
+  const { text, gaps } = splitGaps(raw);
+  assert.equal(text, 'Se mide en [[0]] y vale [[1]] kPa o [[2]]');
+  assert.deepEqual(gaps, [{ answers: ['kJ/kg', 'kJ·kg^-1'] }, { formula: 'P*2' }, { answers: ['3,5'] }]);
+  assert.equal(joinGaps(text, gaps), 'Se mide en [[kJ/kg; kJ·kg^-1]] y vale [[= P*2]] kPa o [[3,5]]');
+  // Punto y coma entre alternativas: la coma es decimal
+  assert.deepEqual(splitGaps('[[0,5; 1,5]]').gaps, [{ answers: ['0,5', '1,5'] }]);
+  assert.deepEqual(gapParts('a [[0]] b [[1]]'), [{ text: 'a ' }, { gap: 0 }, { text: ' b ' }, { gap: 1 }]);
+  assert.equal(normText('  Entalpía   ESPECÍFICA '), 'entalpia especifica');
+});
+
+test('huecos: corrección de texto, número con tolerancia y fórmula con los datos del alumno', () => {
+  const q = { type: 'gap', points: 3, text: 'x', vars: [{ name: 'P', min: 100, max: 200, step: 50 }] };
+  const k = { tol: 1, gaps: [{ answers: ['entalpía', 'h'] }, { answers: ['3,5'] }, { formula: 'P*2' }] };
+  const P = variantOf(q, 'ex', 'al', 0).values.P; // datos del alumno 'al' en esta pregunta
+  const all = gradeStudent([q], [k], { 0: { 0: 'ENTALPIA', 1: '3.52', 2: String(P * 2) } }, 'ex', 'al');
+  assert.equal(all.items[0].points, 3);
+  assert.ok(all.items[0].correct);
+  const two = gradeStudent([q], [k], { 0: { 0: 'h', 1: '4', 2: String(P * 2 * 1.005) } }, 'ex', 'al');
+  assert.equal(two.items[0].points, 2);
+  assert.deepEqual(two.items[0].gapsOk, [true, false, true]);
+  assert.equal(gradeStudent([q], [k], {}, 'ex', 'al').items[0].points, 0);
+  assert.deepEqual(two.items[0].expected, ['entalpía', 3.5, P * 2]);
+});
+
+test('checkQuestion en huecos', () => {
+  const q = { type: 'gap', points: 1, text: 'a [[0]]' };
+  assert.equal(checkQuestion(q, { tol: 1, gaps: [{ answers: ['x'] }] }), null);
+  assert.equal(checkQuestion(q, { tol: 1, gaps: [] }).code, 'noGaps');
+  assert.equal(checkQuestion(q, { tol: 1, gaps: [{ answers: [] }] }).code, 'emptyGap');
+  assert.equal(checkQuestion(q, { tol: 1, gaps: [{ formula: 'Q*2' }] }).code, 'var');
 });

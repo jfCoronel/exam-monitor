@@ -161,6 +161,9 @@
               }
             }
           },
+          "shuffle": {
+            ".validate": "newData.isBoolean() && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
+          },
           "$other": {
             ".validate": false
           }
@@ -217,7 +220,7 @@
               ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('exams/' + $examId + '/students/' + $uid).exists() && root.child('exams/' + $examId + '/meta/status').val() === 'active' && !root.child('exams/' + $examId + '/submitted/' + $uid).exists() && now <= root.child('exams/' + $examId + '/meta/startedAt').val() + root.child('exams/' + $examId + '/meta/durationMin').val() * 60000 + 120000",
               ".validate": "$clientId.matches(/^[A-Za-z0-9_-]{1,64}$/) && newData.hasChildren(['type', 'ts'])",
               "type": {
-                ".validate": "newData.isString() && newData.val().matches(/^(exam_enter|away_start|away_end|fullscreen_exit|page_leave|disconnected|reconnected|exam_submit)$/)"
+                ".validate": "newData.isString() && newData.val().matches(/^(exam_enter|away_start|away_end|fullscreen_exit|page_leave|disconnected|reconnected|exam_submit|quiz_submit)$/)"
               },
               "ts": {
                 ".validate": "newData.val() === now"
@@ -250,7 +253,7 @@
           "$i": {
             ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['type', 'text', 'points'])",
             "type": {
-              ".validate": "newData.val() === 'num' || newData.val() === 'mc'"
+              ".validate": "newData.val() === 'num' || newData.val() === 'mc' || newData.val() === 'gap'"
             },
             "text": {
               ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 4000"
@@ -309,6 +312,22 @@
             "correct": {
               ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9"
             },
+            "gaps": {
+              "$g": {
+                ".validate": "$g.matches(/^[0-9]$/)",
+                "answers": {
+                  "$a": {
+                    ".validate": "$a.matches(/^[0-9]$/) && newData.isString() && newData.val().length <= 200"
+                  }
+                },
+                "formula": {
+                  ".validate": "newData.isString() && newData.val().length <= 1000"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
             "$other": {
               ".validate": false
             }
@@ -318,9 +337,19 @@
           "$uid": {
             ".read": "auth != null && auth.uid === $uid",
             "$q": {
-              ".write": "auth != null && auth.uid === $uid && root.child('exams/' + $examId + '/students/' + $uid).exists() && root.child('exams/' + $examId + '/meta/status').val() === 'active' && !root.child('exams/' + $examId + '/submitted/' + $uid).exists() && now <= root.child('exams/' + $examId + '/meta/startedAt').val() + root.child('exams/' + $examId + '/meta/durationMin').val() * 60000 + 120000",
-              ".validate": "$q.matches(/^[0-9]{1,2}$/) && newData.isNumber()"
+              ".write": "auth != null && auth.uid === $uid && root.child('exams/' + $examId + '/students/' + $uid).exists() && root.child('exams/' + $examId + '/meta/status').val() === 'active' && !root.child('exams/' + $examId + '/submitted/' + $uid).exists() && !root.child('exams/' + $examId + '/quizSubmitted/' + $uid).exists() && now <= root.child('exams/' + $examId + '/meta/startedAt').val() + root.child('exams/' + $examId + '/meta/durationMin').val() * 60000 + 120000",
+              ".validate": "$q.matches(/^[0-9]{1,2}$/) && (newData.isNumber() || newData.hasChildren())",
+              "$g": {
+                ".validate": "$g.matches(/^[0-9]$/) && newData.isString() && newData.val().length <= 200"
+              }
             }
+          }
+        },
+        "quizSubmitted": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('exams/' + $examId + '/students/' + $uid).exists() && !root.child('exams/' + $examId + '/submitted/' + $uid).exists() && root.child('exams/' + $examId + '/meta/status').val() === 'active' && now <= root.child('exams/' + $examId + '/meta/startedAt').val() + root.child('exams/' + $examId + '/meta/durationMin').val() * 60000 + 120000",
+            ".validate": "newData.val() === now"
           }
         }
       }

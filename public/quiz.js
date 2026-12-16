@@ -4,8 +4,11 @@
 // Una pregunta (lo que leen los alumnos, /exams/{id}/questions/{i}):
 //   { type: 'num', text, points, unit?, vars?: [{ name, min, max, step } | { name, list: [n, …] }] }
 //   { type: 'mc',  text, points, options: [texto, …] }
+//   { type: 'gap', text, points, vars? }      text con huecos [[0]], [[1]]…
 // Su clave (solo el profesor, /exams/{id}/key/{i}):
 //   num: { formula, tol }  (tol en %)        mc: { correct }  (índice de la opción correcta)
+//   gap: { tol, gaps: [{ answers: [texto, …] } | { formula }] }
+// Respuestas del alumno: un número (num, mc) o, en huecos, { índice del hueco: texto }.
 //
 // Los datos de cada alumno no se guardan: salen de un generador pseudoaleatorio con semilla
 // examen + alumno + pregunta, así que el alumno y el panel obtienen siempre los mismos y el alumno
@@ -14,6 +17,7 @@
 export const MAX_QUESTIONS = 30;
 export const MAX_OPTIONS = 8;
 export const MAX_VARS = 8;
+export const MAX_GAPS = 10;
 export const VAR_RE = /^[A-Za-z_][A-Za-z0-9_]{0,15}$/;
 
 // RTDB devuelve las listas como arrays o como objetos { "0": …, "1": … }: se dejan siempre como arrays.
@@ -27,9 +31,11 @@ export const normQuestions = (raw) => arr(raw).map((q) => ({
   options: q.options ? arr(q.options) : undefined,
 }));
 /** Clave → array con el mismo índice que las preguntas. */
-export const normKey = (raw) => arr(raw);
+export const normKey = (raw) => arr(raw).map((k) => (k?.gaps
+  ? { ...k, gaps: arr(k.gaps).map((g) => (g.answers ? { ...g, answers: arr(g.answers) } : g)) } : k));
 /** Respuestas de un alumno → { índice: número }. */
-export const normAnswers = (raw) => (raw ? Object.fromEntries(Object.entries(raw).filter(([, v]) => v != null)) : {});
+export const normAnswers = (raw) => (raw ? Object.fromEntries(Object.entries(raw).filter(([, v]) => v != null)
+  .map(([q, v]) => [q, typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x != null)) : v])) : {});
 
 // ---------- Generador pseudoaleatorio ----------
 function hash32(str) { // FNV-1a
@@ -78,6 +84,15 @@ export function variantOf(q, examId, uid, qi) {
     for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
   }
   return { values, order };
+}
+
+/** Orden en que un alumno ve las preguntas (índices originales). Sin mezclar, el del profesor. */
+export function questionOrder(n, examId, uid, shuffle) {
+  const order = Array.from({ length: n }, (_, i) => i);
+  if (!shuffle) return order;
+  const rand = seededRandom(`${examId}:${uid}:orden`);
+  for (let i = n - 1; i > 0; i--) { const j = Math.floor(rand() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return order;
 }
 
 // ---------- Fórmulas ----------
@@ -203,6 +218,58 @@ export function parseAnswer(raw) {
   return Number.isFinite(n) ? n : null;
 }
 
+// ---------- Huecos ----------
+const GAP_RE = /\[\[(.*?)\]\]/g;
+
+/**
+ * Texto del profesor con las respuestas entre dobles corchetes → lo que ve el alumno y la clave.
+ * [[kJ/kg; kJ·kg^-1]] acepta cualquiera de las dos (separadas por punto y coma: la coma es decimal); [[= P*V/R]] se calcula con los datos del alumno.
+ */
+export function splitGaps(raw) {
+  const gaps = [];
+  const text = String(raw).replace(GAP_RE, (m, inside) => {
+    const s = inside.trim();
+    gaps.push(s.startsWith('=') ? { formula: s.slice(1).trim() } : { answers: s.split(';').map((a) => a.trim()).filter(Boolean) });
+    return `[[${gaps.length - 1}]]`;
+  });
+  return { text, gaps };
+}
+/** Lo contrario, para volver a editar: [[0]] → [[respuestas]]. */
+export const joinGaps = (text, gaps = []) => String(text).replace(/\[\[(\d+)\]\]/g, (m, i) => {
+  const g = gaps[i];
+  return !g ? m : g.formula != null ? `[[= ${g.formula}]]` : `[[${(g.answers || []).join('; ')}]]`;
+});
+/** Trozos del enunciado de huecos: texto y huecos, en orden ({ text } o { gap: índice }). */
+export function gapParts(text) {
+  const parts = [];
+  let last = 0;
+  for (const m of String(text).matchAll(/\[\[(\d+)\]\]/g)) {
+    if (m.index > last) parts.push({ text: text.slice(last, m.index) });
+    parts.push({ gap: Number(m[1]) });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) parts.push({ text: text.slice(last) });
+  return parts;
+}
+
+/** Texto comparable: sin mayúsculas, sin tildes y con los espacios normalizados. */
+export const normText = (s) => String(s ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '')
+  .toLowerCase().replace(/\s+/g, ' ').trim();
+
+/** Solución de un hueco con los datos del alumno: número o lista de textos válidos. */
+function gapExpected(g, values) {
+  if (g.formula != null) return evalFormula(g.formula, values);
+  const nums = (g.answers || []).map(parseAnswer);
+  return nums.length && nums.every((n) => n != null) ? nums : g.answers || [];
+}
+function gapCorrect(g, values, raw, tol) {
+  if (raw == null || String(raw).trim() === '') return false;
+  const exp = gapExpected(g, values);
+  if (typeof exp === 'number') return isClose(parseAnswer(raw), exp, tol);
+  if (exp.length && typeof exp[0] === 'number') return exp.some((n) => isClose(parseAnswer(raw), n, tol));
+  return exp.some((a) => normText(a) === normText(raw));
+}
+
 /** ¿Es correcta? Tolerancia relativa en %; si la solución es 0, la tolerancia se toma como absoluta. */
 export function isClose(answer, expected, tolPct) {
   if (!Number.isFinite(answer) || !Number.isFinite(expected)) return false;
@@ -214,6 +281,10 @@ export function isClose(answer, expected, tolPct) {
 export function expectedFor(q, k, examId, uid, qi) {
   if (!k) return null;
   if (q.type === 'mc') return Number.isInteger(k.correct) ? k.correct : null;
+  if (q.type === 'gap') {
+    const { values } = variantOf(q, examId, uid, qi);
+    return (k.gaps || []).map((g) => { const e = gapExpected(g, values); return typeof e === 'number' ? e : e[0]; });
+  }
   return evalFormula(k.formula, variantOf(q, examId, uid, qi).values);
 }
 
@@ -226,6 +297,15 @@ export function gradeStudent(questions, key, answers, examId, uid) {
     const k = key?.[i];
     const answer = answers?.[i] ?? null;
     const expected = expectedFor(q, k, examId, uid, i);
+    if (q.type === 'gap') {
+      // Cada hueco vale lo mismo: la pregunta puntúa en proporción a los huecos acertados.
+      const gaps = k?.gaps || [];
+      const { values } = variantOf(q, examId, uid, i);
+      const ok = gaps.map((g, j) => gapCorrect(g, values, answer?.[j], k?.tol));
+      const hits = ok.filter(Boolean).length;
+      return { answer, expected, correct: gaps.length > 0 && hits === gaps.length, gapsOk: ok,
+        points: gaps.length ? ((q.points || 0) * hits) / gaps.length : 0 };
+    }
     const correct = answer == null ? false
       : q.type === 'mc' ? answer === expected : isClose(answer, expected, k?.tol);
     return { answer, expected, correct, points: correct ? (q.points || 0) : 0 };
@@ -254,6 +334,8 @@ export function checkQuestion(q, k) {
     return null;
   }
   const names = new Set();
+  if (q.type === 'gap' && !(k?.gaps?.length)) return { code: 'noGaps' };
+  if (q.type === 'gap' && k.gaps.length > MAX_GAPS) return { code: 'tooManyGaps' };
   for (const v of q.vars || []) {
     if (!VAR_RE.test(v.name) || RESERVED.has(v.name)) return { code: 'varName', near: v.name };
     if (names.has(v.name)) return { code: 'varDup', near: v.name };
@@ -261,6 +343,14 @@ export function checkQuestion(q, k) {
     if (!varChoices(v).length) return { code: 'varRange', near: v.name };
   }
   if (!(k?.tol >= 0 && k.tol <= 100)) return { code: 'tol' };
+  if (q.type === 'gap') {
+    for (const g of k.gaps) {
+      if (g.formula != null) {
+        try { compileFormula(g.formula, [...names]); } catch (err) { return { code: err.code, near: err.near }; }
+      } else if (!g.answers?.length) return { code: 'emptyGap' };
+    }
+    return null;
+  }
   try { compileFormula(k?.formula, [...names]); } catch (err) { return { code: err.code, near: err.near }; }
   return null;
 }

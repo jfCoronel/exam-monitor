@@ -102,3 +102,26 @@
 .tools-dialog { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 28px;
   border: 1px solid var(--line); border-radius: var(--r-md); color: var(--ink); background: var(--sheet); }
 .tools-dialog::backdrop { background: rgba(20, 35, 58, .6); }
+
+/* Hojas de revisión */
+.rv-sheet { padding-bottom: 24px; }
+.rv-sheet + .rv-sheet { border-top: 2px solid var(--line); padding-top: 24px; }
+.rv-head h2 { margin: 4px 0; }
+.rv-q { border-top: 1px solid var(--line); padding: 12px 0; }
+.rv-q h3 { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 1rem; margin: 0 0 6px; }
+.rv-points { margin-left: auto; font-weight: 700; }
+.rv-options { list-style: none; padding: 0; margin: 6px 0; }
+.rv-options li { padding: 2px 0; }
+.rv-options li.chosen { font-weight: 700; }
+.rv-mark.ok { color: var(--ok); font-weight: 700; }
+.rv-mark.bad { color: var(--bad); font-weight: 700; }
+.rv-gap { background: var(--pen-soft); border-radius: 4px; padding: 0 4px; }
+@media print {
+  body { background: #fff; }
+  body > :not(#review-dialog) { display: none !important; }
+  #review-dialog { position: static; width: auto; max-height: none; padding: 0; border: 0; box-shadow: none; overflow: visible; }
+  #review-dialog::backdrop { background: none; }
+  .no-print { display: none !important; }
+  .rv-sheet + .rv-sheet { break-before: page; border-top: 0; padding-top: 0; }
+  .rv-q { break-inside: avoid; }
+}

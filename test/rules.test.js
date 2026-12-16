@@ -369,6 +369,16 @@ test('preguntas, clave y respuestas', async (t) => {
     await assertFails(qRef(google('prof')).set([{ ...Q[0], extra: 1 }]));
     await assertFails(kRef(google('prof')).set([{ formula: 'P', tol: 200 }]));
   });
+  await t.test('preguntas de huecos con su clave', async () => {
+    await assertSucceeds(qRef(google('prof')).child('2').set({ type: 'gap', text: 'Se mide en [[0]] y vale [[1]]', points: 2 }));
+    await assertSucceeds(kRef(google('prof')).child('2').set({ tol: 1, gaps: [{ answers: ['kJ/kg', 'kJ·kg^-1'] }, { formula: 'P*2' }] }));
+    await assertFails(kRef(google('prof')).child('2/gaps/0/extra').set('x'));
+  });
+  await t.test('en espera, el profesor elige mezclar el orden de las preguntas', async () => {
+    await assertSucceeds(google('prof').ref(`exams/${EXAM}/meta/shuffle`).set(true));
+    await assertFails(google('prof').ref(`exams/${EXAM}/meta/shuffle`).set('sí'));
+    await assertFails(anon('al1').ref(`exams/${EXAM}/meta/shuffle`).set(false));
+  });
   await t.test('en la sala de espera el alumno no ve las preguntas', () => assertFails(qRef(anon('al1')).get()));
   await t.test('el alumno no lee nunca la clave', () => assertFails(kRef(anon('al1')).get()));
   await t.test('en espera no se puede responder', () => assertFails(answer('al1', 0, 12.5)));
@@ -389,6 +399,14 @@ test('preguntas, clave y respuestas', async (t) => {
     await assertSucceeds(answer('al1', 1, 0));
   });
   await t.test('puede borrar una respuesta', () => assertSucceeds(answer('al1', 1, null)));
+  await t.test('en huecos responde con texto, hueco a hueco', async () => {
+    await assertSucceeds(anon('al1').ref(`exams/${EXAM}/answers/al1/2/0`).set('kJ/kg'));
+    await assertSucceeds(anon('al1').ref(`exams/${EXAM}/answers/al1/2/1`).set('300'));
+    await assertFails(anon('al1').ref(`exams/${EXAM}/answers/al1/2/1`).set('x'.repeat(201)));
+    await assertFails(anon('al1').ref(`exams/${EXAM}/answers/al1/2/x`).set('a'));
+  });
+  await t.test('empezado, ya no cambia si se mezclan las preguntas', () =>
+    assertFails(google('prof').ref(`exams/${EXAM}/meta/shuffle`).set(false)));
   await t.test('solo números, en preguntas que existan', async () => {
     await assertFails(answer('al1', 0, 'doce'));
     await assertFails(answer('al1', 'x', 1));
@@ -400,6 +418,22 @@ test('preguntas, clave y respuestas', async (t) => {
   });
   await t.test('quien no se ha unido no responde', () => assertFails(answer('intruso', 0, 1)));
   await t.test('el profesor lee todas las respuestas', () => assertSucceeds(google('prof').ref(`exams/${EXAM}/answers`).get()));
+  await t.test('entrega las preguntas sin terminar: ya no las cambia, pero sigue en el examen', async () => {
+    await assertSucceeds(answer('al2', 1, 0));
+    await assertFails(anon('al1').ref(`exams/${EXAM}/quizSubmitted/al2`).set(TS)); // por otro, no
+    await assertSucceeds(anon('al2').ref().update({
+      [`exams/${EXAM}/events/al2/cq1`]: { type: 'quiz_submit', ts: TS, clientTs: Date.now() },
+      [`exams/${EXAM}/quizSubmitted/al2`]: TS,
+    }));
+    await assertFails(answer('al2', 1, 1));
+    await assertFails(anon('al2').ref(`exams/${EXAM}/answers/al2/2/0`).set('otra'));
+    await assertFails(anon('al2').ref(`exams/${EXAM}/quizSubmitted/al2`).set(TS)); // una sola vez
+    await assertFails(anon('al2').ref(`exams/${EXAM}/quizSubmitted/al2`).set(12345)); // hora del servidor
+    await assertSucceeds(anon('al2').ref(`exams/${EXAM}/events/al2/cq2`).set({ type: 'away_start', ts: TS, reason: 'blur' }));
+    await assertSucceeds(google('prof').ref(`exams/${EXAM}/quizSubmitted`).get());
+    await assertSucceeds(anon('al2').ref(`exams/${EXAM}/quizSubmitted/al2`).get());
+    await assertFails(anon('al1').ref(`exams/${EXAM}/quizSubmitted/al2`).get());
+  });
   await t.test('tras entregar ya no cambia sus respuestas', async () => {
     await assertSucceeds(anon('al1').ref(`exams/${EXAM}/submitted/al1`).set(TS));
     await assertFails(answer('al1', 0, 99));

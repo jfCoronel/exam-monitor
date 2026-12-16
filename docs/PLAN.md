@@ -243,6 +243,23 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       config).
 - [ ] Etiqueta `v1.0.0` y release en GitHub.
 
+## Preguntas propias (en curso, diciembre de 2026)
+
+Hecho en la v0.8.0: preguntas numéricas con datos aleatorios por alumno, opción múltiple, rellenar huecos
+(alternativas con `;`), orden de preguntas por alumno, duplicar examen, «Nuevo examen» solo con el nombre (se prepara
+en el panel: una sola página para preparar y aplicar), entregar las preguntas sin terminar el examen y hojas de
+revisión por alumno (imprimir o PDF). Idea del autor: usarlo también como prueba corta de clase (10 min) al cerrar cada
+bloque de una asignatura.
+
+Siguientes pasos al retomar:
+- [ ] Recoger lo que haya visto el autor al probar la v0.8.0.
+- [ ] Banco de preguntas del profesor («Mis preguntas»): guardar una pregunta o todas las de un examen, y añadirlas
+  a otro. Acordar antes el diseño (¿por asignatura o bloque?, ¿etiquetas?).
+- [ ] Exportar e importar preguntas en un fichero JSON para compartirlas con otros profesores (después, compartir
+  directamente entre cuentas).
+- [ ] Decidir si, como ejercicio de clase, el alumno puede ver su nota y las soluciones al terminar (opción por examen).
+- [ ] Más adelante: informe PDF del examen completo (punto 11) y varios supervisores (punto 12).
+
 ## Después de la v1.0
 
 - Extensión de navegador (Manifest V3) para que el modo ventana sepa en qué pestaña está el alumno

@@ -3,7 +3,10 @@
 // Cada tarjeta se comprueba al escribir y enseña un ejemplo: los datos de un alumno cualquiera y su solución.
 import { esc } from '../common.js';
 import { t, applyI18n, locale } from '../i18n/index.js';
-import { MAX_QUESTIONS, MAX_OPTIONS, MAX_VARS, variantOf, fillText, parseAnswer, checkQuestion, expectedFor, roundSig } from '../quiz.js';
+import {
+  MAX_QUESTIONS, MAX_OPTIONS, MAX_VARS, variantOf, fillText, parseAnswer, checkQuestion, expectedFor, roundSig,
+  splitGaps, joinGaps,
+} from '../quiz.js';
 
 /** Número para mostrar con la coma o el punto del idioma, sin separador de miles. */
 export const fmtNum = (n) => (Number.isFinite(n)
@@ -15,6 +18,7 @@ const CARD_HTML = `
     <select class="q-type" data-i18n-attr="aria-label:quiz.type">
       <option value="num" data-i18n="quiz.typeNum"></option>
       <option value="mc" data-i18n="quiz.typeMc"></option>
+      <option value="gap" data-i18n="quiz.typeGap"></option>
     </select>
     <label class="q-inline"><span data-i18n="quiz.points"></span> <input type="text" inputmode="decimal" class="q-points" value="1"></label>
     <span class="q-tools">
@@ -25,6 +29,7 @@ const CARD_HTML = `
   </div>
   <div>
     <textarea class="q-text" maxlength="4000" rows="3" data-i18n-attr="aria-label:quiz.text;placeholder:quiz.textPh"></textarea>
+    <p class="hint q-gap-hint" data-i18n="quiz.gapHint"></p>
   </div>
   <div class="q-num stack">
     <div>
@@ -34,9 +39,9 @@ const CARD_HTML = `
       <button type="button" class="btn-quiet small q-add-var" data-i18n="quiz.addVar"></button>
     </div>
     <div class="q-answer">
-      <label><span data-i18n="quiz.formula"></span>
+      <label class="q-formula-l"><span data-i18n="quiz.formula"></span>
         <input type="text" class="q-formula" spellcheck="false" autocomplete="off" data-i18n-attr="placeholder:quiz.formulaPh"></label>
-      <label><span data-i18n="quiz.unit"></span> <input type="text" class="q-unit" maxlength="30"></label>
+      <label class="q-unit-l"><span data-i18n="quiz.unit"></span> <input type="text" class="q-unit" maxlength="30"></label>
       <label><span data-i18n="quiz.tol"></span> <input type="text" inputmode="decimal" class="q-tol" value="1"></label>
     </div>
     <p class="hint" data-i18n="quiz.formulaHint"></p>
@@ -68,7 +73,8 @@ const VAR_HTML = `
 let radioGroup = 0;
 
 export function mountQuizEditor(root) {
-  root.innerHTML = `<div class="q-list"></div>
+  root.innerHTML = `<label class="check q-shuffle-l"><input type="checkbox" class="q-shuffle"> <span data-i18n="quiz.shuffle"></span></label>
+    <div class="q-list"></div>
     <p><button type="button" class="btn-quiet q-add" data-i18n="quiz.add"></button></p>`;
   applyI18n(root);
   const list = root.querySelector('.q-list');
@@ -109,7 +115,7 @@ export function mountQuizEditor(root) {
     const card = tpl(CARD_HTML, 'q-card stack');
     card.dataset.group = `q-correct-${++radioGroup}`;
     card.querySelector('.q-type').value = q.type;
-    card.querySelector('.q-text').value = q.text ?? '';
+    card.querySelector('.q-text').value = q.type === 'gap' ? joinGaps(q.text ?? '', k.gaps) : q.text ?? '';
     card.querySelector('.q-points').value = fmtNum(q.points ?? 1);
     if (q.type === 'mc') {
       (q.options?.length ? q.options : ['', '']).forEach((o, i) => addOption(card, o, k.correct === i));
@@ -124,9 +130,15 @@ export function mountQuizEditor(root) {
     return card;
   }
   function syncType(card) {
-    const mc = card.querySelector('.q-type').value === 'mc';
+    const type = card.querySelector('.q-type').value;
+    const mc = type === 'mc', gap = type === 'gap';
     card.querySelector('.q-num').hidden = mc;
     card.querySelector('.q-mc').hidden = !mc;
+    // En huecos, las soluciones van en el propio texto: sin fórmula ni unidad aparte.
+    card.querySelector('.q-formula-l').hidden = gap;
+    card.querySelector('.q-unit-l').hidden = gap;
+    card.querySelector('.q-gap-hint').hidden = !gap;
+    card.querySelector('.q-answer').classList.toggle('only-tol', gap);
     if (mc && !card.querySelector('.o-row')) { addOption(card); addOption(card); }
   }
 
@@ -148,9 +160,14 @@ export function mountQuizEditor(root) {
       const num = (c) => parseAnswer(r.querySelector(`.v-${c}`).value) ?? NaN;
       return { name, min: num('min'), max: num('max'), step: num('step') };
     });
+    const tol = parseAnswer(card.querySelector('.q-tol').value) ?? NaN;
+    if (type === 'gap') {
+      const { text, gaps } = splitGaps(q.text);
+      return { q: { ...q, text }, k: { tol, gaps } };
+    }
     const unit = card.querySelector('.q-unit').value.trim();
     if (unit) q.unit = unit;
-    return { q, k: { formula: card.querySelector('.q-formula').value.trim(), tol: parseAnswer(card.querySelector('.q-tol').value) ?? NaN } };
+    return { q, k: { formula: card.querySelector('.q-formula').value.trim(), tol } };
   }
 
   /** Comprueba la tarjeta y enseña un ejemplo (o el error). */
@@ -166,6 +183,18 @@ export function mountQuizEditor(root) {
     if (q.type === 'mc') {
       box.innerHTML = `${esc(t('quiz.exampleMc', { answer: q.options[k.correct] }))}
         <span class="muted">${esc(t('quiz.exampleOrder', { list: order.map((o) => q.options[o]).join(' · ') }))}</span>`;
+      return;
+    }
+    if (q.type === 'gap') {
+      const exp = expectedFor(q, k, 'muestra', who, i);
+      if (exp.some((e) => typeof e === 'number' && !Number.isFinite(e))) { box.classList.add('error'); box.textContent = t('quiz.err.nan'); return; }
+      const shown = fillText(q.text, values, fmtNum).replace(/\[\[(\d+)\]\]/g, (m, j) => {
+        const e = exp[j];
+        return `[${typeof e === 'number' ? fmtNum(roundSig(e, 6)) : e}]`;
+      });
+      box.innerHTML = `<div>${esc(t('quiz.exampleGaps'))} <em>${esc(shown)}</em></div>
+        <button type="button" class="btn-quiet small q-resample" data-i18n="quiz.otherExample"></button>`;
+      applyI18n(box);
       return;
     }
     const sol = roundSig(expectedFor(q, k, 'muestra', who, i), 6);
@@ -211,7 +240,8 @@ export function mountQuizEditor(root) {
 
   return {
     /** Sustituye las tarjetas por estas preguntas (con su clave). */
-    setQuiz({ questions = [], key = [] } = {}) {
+    setQuiz({ questions = [], key = [], shuffle = false } = {}) {
+      root.querySelector('.q-shuffle').checked = !!shuffle;
       list.innerHTML = '';
       questions.forEach((q, i) => addQuestion(q, key[i] || {}));
       renderAll();
@@ -233,10 +263,10 @@ export function mountQuizEditor(root) {
           questions.push({ ...q, options: keep.map(([o]) => o) });
         } else {
           key.push(k);
-          questions.push(q.vars.length ? q : { ...q, vars: undefined });
+          questions.push(q.vars?.length ? q : { ...q, vars: undefined });
         }
       }
-      return { questions, key };
+      return { questions, key, shuffle: root.querySelector('.q-shuffle').checked };
     },
     get count() { return cards().length; },
   };

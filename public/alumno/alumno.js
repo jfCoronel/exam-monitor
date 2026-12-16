@@ -56,6 +56,7 @@ function show(name) {
 }
 
 function render() {
+  quizView?.setShuffle(!!exam?.shuffle);
   quizView?.setLocked(!examOpen());
   if (!session || !exam) return show(session ? 'loading' : 'join');
   if (submittedAt || exam.status === 'finished' || timeOver()) { stopMonitoring(); renderDone(); return show('done'); }
@@ -152,7 +153,8 @@ function watchQuiz() {
     pane.id = 'quiz-pane';
     pane.hidden = true;
     $('#tool-area').prepend(pane);
-    quizView = mountQuizView(pane, { examId, uid: be.currentUser().uid, save: (qi, v) => be.saveAnswer(examId, qi, v) });
+    quizView = mountQuizView(pane, { examId, uid: be.currentUser().uid, save: (path, v) => be.saveAnswer(examId, path, v),
+      submit: () => be.submitQuiz(examId, { clientId: uid(), clientTs: serverNow() }) });
   }
   const offQ = be.watchQuestions(examId, (list) => {
     const had = quizQuestions.length;
@@ -161,7 +163,8 @@ function watchQuiz() {
     if (entered && exam?.status === 'active' && had !== list.length) syncTools();
   }, () => {});
   const offA = be.watchMyAnswers(examId, (a) => quizView.setAnswers(a));
-  stopQuiz = () => { offQ(); offA(); };
+  const offS = be.watchMyQuizSubmitted(examId, (ts) => quizView.setSubmitted(ts));
+  stopQuiz = () => { offQ(); offA(); offS(); };
 }
 
 function stopSession() {
@@ -227,7 +230,7 @@ async function goFullscreen() {
 // ---------- Terminar el examen ----------
 // Confirmación dentro de la página: un confirm() del navegador podría sacarle de pantalla completa.
 $('#btn-submit').addEventListener('click', () => {
-  const unsaved = quizView?.unsaved > 0;
+  const unsaved = quizView?.unsaved > 0 && !quizView.submitted;
   $('#submit-unsaved').hidden = !unsaved;
   $('#submit-dialog').hidden = false;
   $('#btn-submit-no').focus();

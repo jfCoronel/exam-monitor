@@ -2,7 +2,7 @@
 // la app, contra los emuladores de Auth y RTDB. Ejecutar con `npm run smoke`.
 import { createBackend } from '../public/backend.js';
 import { isInfraction } from '../public/common.js';
-import { variantOf, gradeStudent } from '../public/quiz.js';
+import { variantOf, gradeStudent, splitGaps } from '../public/quiz.js';
 import { seedEmulator } from './seed-emulator.js';
 
 let failed = 0;
@@ -99,16 +99,26 @@ await prof.setDuration(exam.id, 120);
 ok(await waitFor(() => alMeta?.durationMin === 120), 'el profesor cambia la duración y el alumno la recibe');
 
 // ---------- Preguntas (en espera) ----------
+const GAP = splitGaps('El fluido es [[agua; H2O]] y {m} kg ocupan [[= m/1000]] m³.');
 const QUIZ = {
   questions: [
     { type: 'num', text: 'Aire a {P} kPa en {V} m³', points: 2, unit: 'kg', vars: [{ name: 'P', min: 100, max: 300, step: 10 }, { name: 'V', list: [0.5, 1, 2] }] },
     { type: 'mc', text: '¿Unidad de la entalpía específica?', points: 1, options: ['kJ/kg', 'kJ', 'kW'] },
+    { type: 'gap', text: GAP.text, points: 2, vars: [{ name: 'm', min: 1, max: 5, step: 1 }] },
   ],
-  key: [{ formula: 'P*V/(0.287*293.15)', tol: 1 }, { correct: 0 }],
+  key: [{ formula: 'P*V/(0.287*293.15)', tol: 1 }, { correct: 0 }, { tol: 1, gaps: GAP.gaps }],
+  shuffle: true,
 };
 await prof.setQuiz(exam.id, QUIZ);
 const q0 = await prof.getQuiz(exam.id);
-ok(q0.questions.length === 2 && q0.questions[0].vars[1].list.length === 3 && q0.key[0].tol === 1, 'el profesor guarda y relee preguntas y clave');
+ok(q0.questions.length === 3 && q0.questions[0].vars[1].list.length === 3 && q0.key[0].tol === 1
+  && q0.key[2].gaps[0].answers[1] === 'H2O' && q0.key[2].gaps[1].formula === 'm/1000', 'el profesor guarda y relee preguntas y clave (con huecos)');
+ok(await waitFor(() => alMeta?.shuffle === true), 'orden mezclado: el alumno lo recibe en la configuración');
+// Duplicar: mismo examen y mismas preguntas, otro código, en espera.
+const copy = await prof.duplicateExam(exam.id, 'Copia smoke');
+const copyQuiz = await prof.getQuiz(copy.id);
+ok(copy.code !== exam.code && copyQuiz.questions.length === 3 && copyQuiz.key[2].gaps.length === 2, 'duplicar copia configuración y preguntas con otro código');
+await prof.deleteExam({ id: copy.id, code: copy.code, status: 'waiting' });
 let alQs = null, qErr = null;
 const stopQs = al.watchQuestions(exam.id, (l) => { alQs = l; }, (e) => { qErr = e; });
 ok(await waitFor(() => qErr?.code === 'permission'), 'en la sala de espera el alumno no ve las preguntas');
@@ -119,18 +129,28 @@ ok(await rejects(al.saveAnswer(exam.id, 0, 1)), 'en espera el alumno no puede re
 await prof.startExam(exam.id);
 ok(await rejects(prof.setQuiz(exam.id, QUIZ)), 'empezado, el profesor ya no cambia las preguntas');
 al.watchQuestions(exam.id, (l) => { alQs = l; });
-ok(await waitFor(() => alQs?.length === 2), 'empezado, el alumno recibe las preguntas');
+ok(await waitFor(() => alQs?.length === 3), 'empezado, el alumno recibe las preguntas');
 ok(await rejects(al.getQuiz(exam.id)), 'el alumno no puede leer la clave');
 const { values } = variantOf(alQs[0], exam.id, alUid, 0);
 const mine = values.P * values.V / (0.287 * 293.15);
 await al.saveAnswer(exam.id, 0, Number(mine.toPrecision(4)));
 await al.saveAnswer(exam.id, 1, 1);
 await al.saveAnswer(exam.id, 1, 0); // cambia de opinión
+const m3 = variantOf(alQs[2], exam.id, alUid, 2).values.m;
+await al.saveAnswer(exam.id, '2/0', 'Água'); // sin distinguir mayúsculas ni tildes
+await al.saveAnswer(exam.id, '2/1', String(m3 / 1000).replace('.', ','));
 let alAns = null;
 al.watchMyAnswers(exam.id, (a) => { alAns = a; });
 ok(await waitFor(() => alAns?.[1] === 0), 'el alumno guarda y cambia sus respuestas');
 const g = gradeStudent(q0.questions, q0.key, (await prof.getAnswers(exam.id))[alUid], exam.id, alUid);
-ok(g.score === 3 && g.total === 3, `el panel corrige con los datos del alumno (${g.score}/${g.total})`);
+ok(g.score === 5 && g.total === 5, `el panel corrige con los datos del alumno, huecos incluidos (${g.score}/${g.total})`);
+let alQsub = null;
+al.watchMyQuizSubmitted(exam.id, (ts) => { alQsub = ts; });
+await al.submitQuiz(exam.id, { clientId: id(), clientTs: Date.now() });
+ok(await waitFor(() => alQsub > 0), 'el alumno entrega las preguntas sin terminar el examen');
+ok(await rejects(al.saveAnswer(exam.id, 0, 1)), 'entregadas, ya no cambia sus respuestas');
+ok(await rejects(al.submitQuiz(exam.id, { clientId: id(), clientTs: Date.now() })), 'las preguntas se entregan una sola vez');
+ok(await waitFor(() => seen.events.some((e) => e.studentId === alUid && e.type === 'quiz_submit')), 'el panel recibe la entrega de las preguntas');
 ok(await rejects(prof.editExam(exam.id, { ...EXAM_INPUT, name: 'Tarde' })), 'empezado, ya no se puede editar la configuración');
 ok(await waitFor(() => alMeta?.status === 'active' && alMeta.startedAt > 0), 'el alumno recibe el inicio del examen');
 
@@ -156,7 +176,7 @@ await al.sendEvent(exam.id, { clientId: id(), type: 'away_start', reason: 'blur'
 await al.sendEvent(exam.id, { clientId: id(), type: 'away_end', reason: 'blur', durationMs: 8000, clientTs: now + 4 });
 ok(await rejects(al.sendEvent(exam.id, { clientId: dup, type: 'away_start' })), 'un reenvío con el mismo clientId no duplica');
 ok(await rejects(al.sendEvent(exam.id, { clientId: id(), type: 'hack' })), 'rechaza tipos de evento no válidos');
-ok(await waitFor(() => seen.events.length === 5), `el panel recibe 5 eventos (recibió ${seen.events.length})`);
+ok(await waitFor(() => seen.events.length === 6), `el panel recibe 6 eventos, con la entrega de preguntas (recibió ${seen.events.length})`);
 
 const ends = seen.events.filter((e) => e.type === 'away_end');
 ok(!isInfraction(ends.find((e) => e.durationMs === 1000), seen.meta), '1 s fuera con tolerancia 3 s: no es incidencia');

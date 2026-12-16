@@ -320,11 +320,32 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
     },
 
     // ---------- Preguntas (ver quiz.js) ----------
-    /** Guarda preguntas y clave juntas. Las reglas solo lo admiten con el examen en espera. */
-    setQuiz: (examId, { questions, key }) => update(ref(db, `exams/${examId}`), {
+    /**
+     * Guarda preguntas, clave y si se mezcla su orden, todo junto. Las reglas solo lo admiten con el
+     * examen en espera.
+     */
+    setQuiz: (examId, { questions, key, shuffle }) => update(ref(db, `exams/${examId}`), {
       questions: questions.length ? questions.map(clean) : null,
       key: questions.length ? key.map(clean) : null,
+      ...(shuffle === undefined ? {} : { 'meta/shuffle': !!shuffle }),
     }).catch((err) => { throw wrap(err); }),
+
+    /**
+     * Examen nuevo, en espera y con otro código, con la misma configuración, herramientas y preguntas
+     * que otro del profesor. Devuelve { id, code } como createExam.
+     */
+    async duplicateExam(examId, name) {
+      let m;
+      try { m = (await get(ref(db, `exams/${examId}/meta`))).val(); } catch (err) { throw wrap(err); }
+      if (!m) throw new BackendError('network');
+      const created = await be.createExam({
+        name, durationMin: m.durationMin, toleranceMs: m.toleranceMs, alertText: m.alertText,
+        tools: m.tools ? Object.values(m.tools) : [],
+      });
+      const quiz = await be.getQuiz(examId);
+      if (quiz.questions.length || m.shuffle) await be.setQuiz(created.id, { ...quiz, shuffle: !!m.shuffle });
+      return created;
+    },
 
     /** Preguntas y clave (solo el profesor). */
     async getQuiz(examId) {
@@ -349,8 +370,11 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
     watchMyAnswers: (examId, cb) =>
       onValue(ref(db, `exams/${examId}/answers/${uidOrThrow()}`), (s) => cb(normAnswers(s.val())), () => {}),
 
-    /** Guarda (o borra, con null) una respuesta. Se resuelve cuando el servidor la confirma. */
-    saveAnswer: (examId, qi, value) => set(ref(db, `exams/${examId}/answers/${uidOrThrow()}/${qi}`), value)
+    /**
+     * Guarda (o borra, con null) una respuesta. `path` es el índice de la pregunta o, en huecos,
+     * 'pregunta/hueco'. Se resuelve cuando el servidor la confirma.
+     */
+    saveAnswer: (examId, path, value) => set(ref(db, `exams/${examId}/answers/${uidOrThrow()}/${path}`), value)
       .catch((err) => { throw wrap(err); }),
 
     /** Cambia las herramientas permitidas. Se puede hacer en cualquier momento antes de finalizar. */
@@ -445,6 +469,21 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
         [`exams/${examId}/submitted/${me}`]: serverTimestamp(),
       }).catch((err) => { throw wrap(err); });
     },
+
+    /**
+     * El alumno entrega las preguntas sin terminar el examen: 'quiz_submit' y la hora, en una sola escritura.
+     * Desde ahí las reglas no le dejan cambiar respuestas; sigue en el examen y supervisado.
+     */
+    submitQuiz(examId, { clientId, clientTs }) {
+      const me = uidOrThrow();
+      return update(ref(db), {
+        [`exams/${examId}/events/${me}/${clientId}`]: clean({ type: 'quiz_submit', clientTs, ts: serverTimestamp() }),
+        [`exams/${examId}/quizSubmitted/${me}`]: serverTimestamp(),
+      }).catch((err) => { throw wrap(err); });
+    },
+    /** Hora a la que el alumno entregó las preguntas (null si no), en vivo. */
+    watchMyQuizSubmitted: (examId, cb) =>
+      onValue(ref(db, `exams/${examId}/quizSubmitted/${uidOrThrow()}`), (s) => cb(s.val()), () => {}),
 
     /** Hora de entrega del alumno en ese examen, o null si no ha terminado. */
     async getMySubmission(examId) {
