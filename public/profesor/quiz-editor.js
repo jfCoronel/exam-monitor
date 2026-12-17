@@ -1,5 +1,5 @@
 // Editor de preguntas del examen: numéricas (enunciado con variables, fórmula, tolerancia) y de opción
-// múltiple. Lo usan crear examen (crear.js) y «Preguntas» del panel mientras el examen está en espera.
+// múltiple. Lo usa «Cuestionario» del panel mientras el examen está en espera.
 // Cada tarjeta se comprueba al escribir y enseña un ejemplo: los datos de un alumno cualquiera y su solución.
 import { esc } from '../common.js';
 import { t, applyI18n, locale } from '../i18n/index.js';
@@ -28,8 +28,18 @@ const CARD_HTML = `
     </span>
   </div>
   <div>
-    <textarea class="q-text" maxlength="4000" rows="3" data-i18n-attr="aria-label:quiz.text;placeholder:quiz.textPh"></textarea>
-    <p class="hint q-gap-hint" data-i18n="quiz.gapHint"></p>
+    <textarea class="q-text" maxlength="4000" rows="3" data-i18n-attr="aria-label:quiz.text"></textarea>
+    <div class="q-help" data-type="num">
+      <p class="q-example"><span class="strong" data-i18n="quiz.example"></span> <span data-i18n="quiz.exNum"></span></p>
+      <p class="hint" data-i18n="quiz.howNum"></p>
+    </div>
+    <div class="q-help" data-type="mc">
+      <p class="q-example"><span class="strong" data-i18n="quiz.example"></span> <span data-i18n="quiz.exMc"></span></p>
+    </div>
+    <div class="q-help" data-type="gap">
+      <p class="q-example"><span class="strong" data-i18n="quiz.example"></span> <span data-i18n="quiz.exGap"></span></p>
+      <p class="hint" data-i18n="quiz.howGap"></p>
+    </div>
   </div>
   <div class="q-num stack">
     <div>
@@ -137,7 +147,8 @@ export function mountQuizEditor(root) {
     // En huecos, las soluciones van en el propio texto: sin fórmula ni unidad aparte.
     card.querySelector('.q-formula-l').hidden = gap;
     card.querySelector('.q-unit-l').hidden = gap;
-    card.querySelector('.q-gap-hint').hidden = !gap;
+    // Debajo del enunciado, un ejemplo del tipo elegido y cómo se escribe.
+    card.querySelectorAll('.q-help').forEach((h) => { h.hidden = h.dataset.type !== type; });
     card.querySelector('.q-answer').classList.toggle('only-tol', gap);
     if (mc && !card.querySelector('.o-row')) { addOption(card); addOption(card); }
   }
@@ -188,11 +199,13 @@ export function mountQuizEditor(root) {
     if (q.type === 'gap') {
       const exp = expectedFor(q, k, 'muestra', who, i);
       if (exp.some((e) => typeof e === 'number' && !Number.isFinite(e))) { box.classList.add('error'); box.textContent = t('quiz.err.nan'); return; }
-      const shown = fillText(q.text, values, fmtNum).replace(/\[\[(\d+)\]\]/g, (m, j) => {
-        const e = exp[j];
-        return `[${typeof e === 'number' ? fmtNum(roundSig(e, 6)) : e}]`;
-      });
+      // Lo que ve el alumno: cada hueco en blanco, con su número. Las soluciones, aparte.
+      const shown = fillText(q.text, values, fmtNum).replace(/\[\[(\d+)\]\]/g, (m, j) => `____ (${Number(j) + 1})`);
+      const sols = (k.gaps || []).map((g, j) => `${j + 1}) ${g.formula != null
+        ? `${fmtNum(roundSig(exp[j], 6))} (±${fmtNum(k.tol)} %)`
+        : (g.answers || []).join(' / ')}`).join(' · ');
       box.innerHTML = `<div>${esc(t('quiz.exampleGaps'))} <em>${esc(shown)}</em></div>
+        <div>${esc(t('quiz.gapSolutions', { list: sols }))}</div>
         <button type="button" class="btn-quiet small q-resample" data-i18n="quiz.otherExample"></button>`;
       applyI18n(box);
       return;

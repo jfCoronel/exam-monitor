@@ -129,6 +129,12 @@ legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
 .q-answer.only-tol { grid-template-columns: 1fr; max-width: 12rem; }
 .check { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 0 0 12px; }
 .check input { width: auto; margin: 0; }
+/* Ejemplo bajo el enunciado, según el tipo de pregunta */
+.q-help { margin-top: 8px; }
+.q-example { margin: 0 0 4px; padding: 8px 12px; border-left: 3px solid var(--pen); background: var(--pen-soft); font-size: .875rem; overflow-wrap: anywhere; }
+/* Que ningún campo ensanche la tarjeta más que el diálogo */
+.q-card, .q-card > div, .q-answer > label { min-width: 0; }
+.q-text { max-width: 100%; }
 .q-check { padding: 8px 12px; border-radius: var(--r-sm); background: var(--ok-soft); }
 .q-check.error { background: var(--bad-soft); color: var(--bad); }
 .q-check em { font-style: normal; }
