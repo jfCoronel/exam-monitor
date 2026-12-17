@@ -18,6 +18,9 @@ let selectedId = null;
 let stopWatch = null;
 let quiz = { questions: [], key: [] }; // preguntas y clave (solo las lee el profesor)
 let answers = null;                     // respuestas de todos: se cargan al finalizar el examen
+let grades = null;                      // notas ya guardadas para los alumnos (con meta.showGrade)
+let stopGrades = null;
+const grading = new Set();              // alumnos cuya nota se está guardando (o falló: no se reintenta)
 /** id -> { id, name, num, joinedAt, online, entered, away: {since, reason}|null, events: [] (orden cronológico) } */
 const students = new Map();
 
@@ -70,6 +73,7 @@ be.onUser((user) => {
       const wasFinished = exam?.status === 'finished';
       exam = m;
       if (m.status === 'finished' && !wasFinished) loadAnswers();
+      if (m.showGrade && !stopGrades) stopGrades = be.watchGrades(examId, (g) => { grades = g; syncGrades(); });
       showState('panel');
       renderHeader();
       renderAll();
@@ -89,6 +93,26 @@ async function loadQuiz() {
   renderHeader();
   renderAll();
 }
+/**
+ * Nota al alumno (meta.showGrade): en cuanto entrega el cuestionario o termina el examen, el panel corrige
+ * sus respuestas y guarda solo la puntuación, que es lo único que puede leer. Las soluciones no salen de aquí.
+ * Si el panel no estaba abierto, se hace al abrirlo.
+ */
+function syncGrades() {
+  if (!exam?.showGrade || !grades || !quiz.questions.length) return;
+  for (const s of students.values()) {
+    if (!(s.quizSubmittedAt || s.submittedAt) || grades[s.id] || grading.has(s.id)) continue;
+    grading.add(s.id);
+    be.getAnswersOf(examId, s.id)
+      .then((a) => {
+        const g = gradeStudent(quiz.questions, quiz.key, a, examId, s.id);
+        return be.setGrade(examId, s.id, { score: roundSig(g.score, 6), total: roundSig(g.total, 6) });
+      })
+      .then(() => grading.delete(s.id))
+      .catch(() => {}); // sin permiso o sin datos: no se reintenta en bucle; al recargar el panel, sí
+  }
+}
+
 async function loadAnswers() {
   if (!quiz.questions.length) await loadQuiz();
   if (!quiz.questions.length) return;
@@ -225,7 +249,7 @@ const quizEditor = mountQuizEditor($('#quiz-editor'));
 $('#btn-quiz').addEventListener('click', async () => {
   $('#quiz-error').hidden = true;
   try { quiz = await be.getQuiz(examId); } catch { /* se edita lo que ya había */ }
-  quizEditor.setQuiz({ ...quiz, shuffle: !!exam.shuffle });
+  quizEditor.setQuiz({ ...quiz, shuffle: !!exam.shuffle, showGrade: !!exam.showGrade });
   quizDialog.showModal();
 });
 $('#quiz-cancel').addEventListener('click', () => quizDialog.close());
@@ -535,6 +559,7 @@ $('#btn-csv-results').addEventListener('click', () => {
 // ---------- Render ----------
 function renderAll() {
   if (!exam) return;
+  syncGrades(); // llega una entrega (o el cuestionario): su nota, si el examen la muestra
   // Con el examen finalizado, la tabla de resultados sustituye a los contadores y las tarjetas.
   const finished = exam.status === 'finished';
   document.querySelector('.counters').hidden = finished;

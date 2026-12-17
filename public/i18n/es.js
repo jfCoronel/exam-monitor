@@ -80,6 +80,8 @@ export default {
   'done.num': 'Tu número en el examen era el {num}.',
   'done.leave': 'Salir',
   'done.awayTotal': 'Tiempo fuera en total: {dur}.',
+  'done.grade': 'Nota del cuestionario: {grade}',
+  'done.gradePending': 'Tu nota del cuestionario aparecerá aquí en cuanto esté lista.',
   'done.submittedTitle': 'Has terminado el examen',
   'done.submittedText': 'Tu entrega ha quedado registrada a las {time}. Ya puedes cerrar esta ventana.',
 
@@ -171,6 +173,8 @@ export default {
   'qv.submitYes': "Sí, entregar",
   'qv.submitNo': "Seguir contestando",
   'qv.submitted': "Cuestionario entregado a las {time}. Ya no se pueden cambiar las respuestas.",
+  'qv.grade': "Tu nota: {grade}",
+  'qv.gradePending': "Tu nota aparecerá aquí en cuanto esté lista.",
   'qv.submitFailed': "No se ha podido entregar. Comprueba la conexión y vuelve a intentarlo.",
   'panel.quizSubmitted': "Cuestionario entregado {time}",
   'panel.confirmDeleteQuiz': "¿Borrar el examen y todos sus registros, también las respuestas de los alumnos? No se puede deshacer. Antes, exporta la tabla (CSV) o guarda en PDF las hojas de revisión si las necesitas.",
@@ -411,7 +415,7 @@ export default {
   'create.formGuide': 'Guía: exámenes con Google Forms',
 
   // Preguntas del examen: editor del profesor (profesor/quiz-editor.js)
-  'quiz.sectionHint': 'Preguntas que el alumno contesta dentro de Exam Monitor. Con variables, cada alumno recibe datos distintos y la aplicación corrige su respuesta con sus datos. El alumno no ve la solución ni su nota.',
+  'quiz.sectionHint': 'Preguntas que el alumno contesta dentro de Exam Monitor. Con variables, cada alumno recibe datos distintos y la aplicación corrige su respuesta con sus datos. El alumno no ve las soluciones; su nota, solo si marcas la casilla de abajo.',
   'quiz.type': 'Tipo de pregunta',
   'quiz.typeNum': 'Numérica',
   'quiz.typeMc': 'Opción múltiple',
@@ -419,6 +423,8 @@ export default {
   'quiz.exampleGaps': "Un alumno cualquiera vería (cada hueco, en blanco):",
   'quiz.gapSolutions': "Soluciones: {list}",
   'quiz.shuffle': "Mezclar el orden de las preguntas para cada alumno",
+  'quiz.showGrade': "Mostrar a cada alumno su nota al entregar el cuestionario",
+  'quiz.showGradeHint': "Solo la nota, sin las soluciones. La calcula tu panel: tenlo abierto durante el examen.",
   'quiz.err.noGaps': "pon al menos un hueco entre dobles corchetes: [[respuesta]].",
   'quiz.err.tooManyGaps': "como mucho 10 huecos por pregunta.",
   'quiz.err.emptyGap': "hay un hueco vacío: escribe dentro la respuesta, [[respuesta]].",

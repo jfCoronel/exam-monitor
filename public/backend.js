@@ -321,13 +321,14 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
 
     // ---------- Preguntas (ver quiz.js) ----------
     /**
-     * Guarda preguntas, clave y si se mezcla su orden, todo junto. Las reglas solo lo admiten con el
-     * examen en espera.
+     * Guarda preguntas, clave, si se mezcla su orden y si el alumno ve su nota, todo junto. Las reglas
+     * solo lo admiten con el examen en espera.
      */
-    setQuiz: (examId, { questions, key, shuffle }) => update(ref(db, `exams/${examId}`), {
+    setQuiz: (examId, { questions, key, shuffle, showGrade }) => update(ref(db, `exams/${examId}`), {
       questions: questions.length ? questions.map(clean) : null,
       key: questions.length ? key.map(clean) : null,
       ...(shuffle === undefined ? {} : { 'meta/shuffle': !!shuffle }),
+      ...(showGrade === undefined ? {} : { 'meta/showGrade': !!showGrade }),
     }).catch((err) => { throw wrap(err); }),
 
     /**
@@ -343,7 +344,9 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
         tools: m.tools ? Object.values(m.tools) : [],
       });
       const quiz = await be.getQuiz(examId);
-      if (quiz.questions.length || m.shuffle) await be.setQuiz(created.id, { ...quiz, shuffle: !!m.shuffle });
+      if (quiz.questions.length || m.shuffle || m.showGrade) {
+        await be.setQuiz(created.id, { ...quiz, shuffle: !!m.shuffle, showGrade: !!m.showGrade });
+      }
       return created;
     },
 
@@ -362,6 +365,22 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
         return Object.fromEntries(Object.entries(s.val() || {}).map(([uid, a]) => [uid, normAnswers(a)]));
       } catch (err) { throw wrap(err); }
     },
+
+    /** Respuestas de un alumno (solo el profesor). */
+    async getAnswersOf(examId, studentUid) {
+      try { return normAnswers((await get(ref(db, `exams/${examId}/answers/${studentUid}`))).val()); } catch (err) { throw wrap(err); }
+    },
+
+    // ---------- Nota al alumno (meta.showGrade) ----------
+    // La calcula el panel con la clave y guarda solo la puntuación: las soluciones no salen del profesor.
+    /** Notas ya guardadas (solo el profesor), en vivo: cb({ uid: { score, total } }). */
+    watchGrades: (examId, cb) => onValue(ref(db, `exams/${examId}/grades`), (s) => cb(s.val() || {}), () => {}),
+    /** Guarda la nota de un alumno que ya ha entregado (las reglas lo exigen). */
+    setGrade: (examId, studentUid, { score, total }) =>
+      set(ref(db, `exams/${examId}/grades/${studentUid}`), { score, total }).catch((err) => { throw wrap(err); }),
+    /** La nota propia, en vivo (null mientras no esté). Solo si el examen la muestra. */
+    watchMyGrade: (examId, cb) =>
+      onValue(ref(db, `exams/${examId}/grades/${uidOrThrow()}`), (s) => cb(s.val()), () => {}),
 
     /** Preguntas para el alumno (las reglas solo se las dejan leer con el examen empezado). */
     watchQuestions: (examId, cb, onError) =>

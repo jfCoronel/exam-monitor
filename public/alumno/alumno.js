@@ -1,4 +1,4 @@
-import { $, esc, uid, fmtClock, fmtDur, fmtTime, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel, toolUrlFor, isGoogleForm, prepareFormFrame } from '../common.js';
+import { $, esc, uid, fmtClock, fmtDur, fmtTime, fmtGrade, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel, toolUrlFor, isGoogleForm, prepareFormFrame } from '../common.js';
 import { t, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
 import { mountQuizView } from './quiz-view.js';
@@ -25,6 +25,8 @@ let stopMyEvents = null;
 let quizView = null;      // pestaña «Preguntas» (si el examen tiene preguntas)
 let quizQuestions = [];
 let stopQuiz = null;      // suscripciones a preguntas y respuestas propias
+let myGrade = null;       // nota del cuestionario, si el examen la muestra (la calcula el panel)
+let stopGrade = null;
 const QUIZ_KEY = '__preguntas'; // clave de la pestaña de preguntas (las de herramientas son URLs)
 
 function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
@@ -57,6 +59,7 @@ function show(name) {
 
 function render() {
   quizView?.setShuffle(!!exam?.shuffle);
+  quizView?.setGrade(!!exam?.showGrade, myGrade);
   quizView?.setLocked(!examOpen());
   if (!session || !exam) return show(session ? 'loading' : 'join');
   if (submittedAt || exam.status === 'finished' || timeOver()) { stopMonitoring(); renderDone(); return show('done'); }
@@ -89,6 +92,9 @@ function renderDone() {
   const enteredExam = Object.values(myEvents).some((e) => e.type === 'exam_enter');
   $('#done-away').hidden = !enteredExam;
   $('#done-away').textContent = t('done.awayTotal', { dur: fmtDur(awayTotalMs()) });
+  // Nota del cuestionario: solo si el examen la muestra y el alumno llegó a ver las preguntas.
+  $('#done-grade').hidden = !(exam.showGrade && enteredExam && quizQuestions.length);
+  $('#done-grade').textContent = myGrade ? t('done.grade', { grade: fmtGrade(myGrade) }) : t('done.gradePending');
 }
 
 function renderExamBar() {
@@ -133,6 +139,9 @@ function startSession() {
     if (!m) return resetSession(); // el profesor ha borrado el examen
     exam = m;
     presence.setActive(examOpen());
+    if (m.showGrade && !stopGrade) {
+      stopGrade = be.watchMyGrade(session.examId, (g) => { myGrade = g; if (exam) render(); });
+    }
     if (exam.status !== 'waiting' && !stopQuiz) watchQuiz(); // las reglas no dejan leerlas en espera
     if (exam.status === 'active' && entered) syncTools();
     render();
@@ -169,6 +178,7 @@ function watchQuiz() {
 
 function stopSession() {
   stopQuiz?.(); stopQuiz = null; quizQuestions = [];
+  stopGrade?.(); stopGrade = null; myGrade = null;
   if (quizView) { $('#quiz-pane')?.remove(); quizView = null; }
   stopMeta?.(); stopMeta = null;
   stopMyEvents?.(); stopMyEvents = null; myEvents = {};

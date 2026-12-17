@@ -84,6 +84,8 @@ let radioGroup = 0;
 
 export function mountQuizEditor(root) {
   root.innerHTML = `<label class="check q-shuffle-l"><input type="checkbox" class="q-shuffle"> <span data-i18n="quiz.shuffle"></span></label>
+    <label class="check q-grade-l"><input type="checkbox" class="q-grade">
+      <span><span data-i18n="quiz.showGrade"></span> <span class="hint" data-i18n="quiz.showGradeHint"></span></span></label>
     <div class="q-list"></div>
     <p><button type="button" class="btn-quiet q-add" data-i18n="quiz.add"></button></p>`;
   applyI18n(root);
@@ -253,8 +255,9 @@ export function mountQuizEditor(root) {
 
   return {
     /** Sustituye las tarjetas por estas preguntas (con su clave). */
-    setQuiz({ questions = [], key = [], shuffle = false } = {}) {
+    setQuiz({ questions = [], key = [], shuffle = false, showGrade = false } = {}) {
       root.querySelector('.q-shuffle').checked = !!shuffle;
+      root.querySelector('.q-grade').checked = !!showGrade;
       list.innerHTML = '';
       questions.forEach((q, i) => addQuestion(q, key[i] || {}));
       renderAll();
@@ -279,7 +282,7 @@ export function mountQuizEditor(root) {
           questions.push(q.vars?.length ? q : { ...q, vars: undefined });
         }
       }
-      return { questions, key, shuffle: root.querySelector('.q-shuffle').checked };
+      return { questions, key, shuffle: root.querySelector('.q-shuffle').checked, showGrade: root.querySelector('.q-grade').checked };
     },
     get count() { return cards().length; },
   };

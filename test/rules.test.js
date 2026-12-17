@@ -379,6 +379,11 @@ test('preguntas, clave y respuestas', async (t) => {
     await assertFails(google('prof').ref(`exams/${EXAM}/meta/shuffle`).set('sí'));
     await assertFails(anon('al1').ref(`exams/${EXAM}/meta/shuffle`).set(false));
   });
+  await t.test('en espera, el profesor elige mostrar la nota al alumno', async () => {
+    await assertSucceeds(google('prof').ref(`exams/${EXAM}/meta/showGrade`).set(true));
+    await assertFails(google('prof').ref(`exams/${EXAM}/meta/showGrade`).set(1));
+    await assertFails(anon('al1').ref(`exams/${EXAM}/meta/showGrade`).set(false));
+  });
   await t.test('en la sala de espera el alumno no ve las preguntas', () => assertFails(qRef(anon('al1')).get()));
   await t.test('el alumno no lee nunca la clave', () => assertFails(kRef(anon('al1')).get()));
   await t.test('en espera no se puede responder', () => assertFails(answer('al1', 0, 12.5)));
@@ -434,6 +439,22 @@ test('preguntas, clave y respuestas', async (t) => {
     await assertSucceeds(anon('al2').ref(`exams/${EXAM}/quizSubmitted/al2`).get());
     await assertFails(anon('al1').ref(`exams/${EXAM}/quizSubmitted/al2`).get());
   });
+  const grade = (db, uid, g) => db.ref(`exams/${EXAM}/grades/${uid}`).set(g);
+  await t.test('la nota: la escribe el profesor cuando el alumno ha entregado', async () => {
+    await assertFails(grade(google('prof'), 'al1', { score: 1, total: 3 })); // al1 aún no ha entregado
+    await assertFails(grade(anon('al2'), 'al2', { score: 3, total: 3 })); // el alumno no se pone nota
+    await assertFails(grade(google('otro'), 'al2', { score: 1, total: 3 }));
+    await assertFails(grade(google('prof'), 'al2', { score: 4, total: 3 }));
+    await assertFails(grade(google('prof'), 'al2', { score: 1, total: 3, extra: 1 }));
+    await assertSucceeds(grade(google('prof'), 'al2', { score: 2.5, total: 3 }));
+  });
+  await t.test('el alumno lee solo su nota', async () => {
+    await assertSucceeds(anon('al2').ref(`exams/${EXAM}/grades/al2`).get());
+    await assertFails(anon('al1').ref(`exams/${EXAM}/grades/al2`).get());
+    await assertSucceeds(google('prof').ref(`exams/${EXAM}/grades`).get());
+  });
+  await t.test('empezado, ya no cambia si se muestra la nota', () =>
+    assertFails(google('prof').ref(`exams/${EXAM}/meta/showGrade`).set(false)));
   await t.test('tras entregar ya no cambia sus respuestas', async () => {
     await assertSucceeds(anon('al1').ref(`exams/${EXAM}/submitted/al1`).set(TS));
     await assertFails(answer('al1', 0, 99));
@@ -442,4 +463,15 @@ test('preguntas, clave y respuestas', async (t) => {
     await assertSucceeds(setStatus(google('prof'), 'finished', { endedAt: TS }));
     await assertFails(answer('al2', 0, 5));
   });
+});
+
+test('sin «mostrar la nota», no hay nota para el alumno', async (t) => {
+  await reset();
+  await createExam(google('prof'));
+  await join('al1');
+  await setStatus(google('prof'), 'active', { startedAt: TS });
+  await assertSucceeds(anon('al1').ref(`exams/${EXAM}/submitted/al1`).set(TS));
+  await t.test('el profesor no la escribe', () =>
+    assertFails(google('prof').ref(`exams/${EXAM}/grades/al1`).set({ score: 1, total: 1 })));
+  await t.test('el alumno no la lee', () => assertFails(anon('al1').ref(`exams/${EXAM}/grades/al1`).get()));
 });

@@ -164,6 +164,9 @@
           "shuffle": {
             ".validate": "newData.isBoolean() && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
           },
+          "showGrade": {
+            ".validate": "newData.isBoolean() && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
+          },
           "$other": {
             ".validate": false
           }
@@ -350,6 +353,22 @@
             ".read": "auth != null && auth.uid === $uid",
             ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('exams/' + $examId + '/students/' + $uid).exists() && !root.child('exams/' + $examId + '/submitted/' + $uid).exists() && root.child('exams/' + $examId + '/meta/status').val() === 'active' && now <= root.child('exams/' + $examId + '/meta/startedAt').val() + root.child('exams/' + $examId + '/meta/durationMin').val() * 60000 + 120000",
             ".validate": "newData.val() === now"
+          }
+        },
+        "grades": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid && root.child('exams/' + $examId + '/meta/showGrade').val() === true",
+            ".write": "auth != null && root.child('exams/' + $examId + '/meta/ownerUid').val() === auth.uid && root.child('exams/' + $examId + '/meta/showGrade').val() === true && (root.child('exams/' + $examId + '/quizSubmitted/' + $uid).exists() || root.child('exams/' + $examId + '/submitted/' + $uid).exists())",
+            ".validate": "newData.hasChildren(['score', 'total'])",
+            "score": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= newData.parent().child('total').val()"
+            },
+            "total": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000"
+            },
+            "$other": {
+              ".validate": false
+            }
           }
         }
       }

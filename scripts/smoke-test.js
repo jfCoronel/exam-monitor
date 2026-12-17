@@ -108,15 +108,21 @@ const QUIZ = {
   ],
   key: [{ formula: 'P*V/(0.287*293.15)', tol: 1 }, { correct: 0 }, { tol: 1, gaps: GAP.gaps }],
   shuffle: true,
+  showGrade: true,
 };
 await prof.setQuiz(exam.id, QUIZ);
 const q0 = await prof.getQuiz(exam.id);
 ok(q0.questions.length === 3 && q0.questions[0].vars[1].list.length === 3 && q0.key[0].tol === 1
   && q0.key[2].gaps[0].answers[1] === 'H2O' && q0.key[2].gaps[1].formula === 'm/1000', 'el profesor guarda y relee preguntas y clave (con huecos)');
 ok(await waitFor(() => alMeta?.shuffle === true), 'orden mezclado: el alumno lo recibe en la configuración');
+ok(await waitFor(() => alMeta?.showGrade === true), 'mostrar la nota: el alumno lo recibe en la configuración');
 // Duplicar: mismo examen y mismas preguntas, otro código, en espera.
 const copy = await prof.duplicateExam(exam.id, 'Copia smoke');
 const copyQuiz = await prof.getQuiz(copy.id);
+let copyMeta = null;
+const stopCopy = prof.watchMeta(copy.id, (m) => { copyMeta = m; });
+ok(await waitFor(() => copyMeta?.showGrade === true && copyMeta.shuffle === true), 'duplicar copia también «mezclar» y «mostrar la nota»');
+stopCopy();
 ok(copy.code !== exam.code && copyQuiz.questions.length === 3 && copyQuiz.key[2].gaps.length === 2, 'duplicar copia configuración y preguntas con otro código');
 await prof.deleteExam({ id: copy.id, code: copy.code, status: 'waiting' });
 let alQs = null, qErr = null;
@@ -151,6 +157,16 @@ ok(await waitFor(() => alQsub > 0), 'el alumno entrega las preguntas sin termina
 ok(await rejects(al.saveAnswer(exam.id, 0, 1)), 'entregadas, ya no cambia sus respuestas');
 ok(await rejects(al.submitQuiz(exam.id, { clientId: id(), clientTs: Date.now() })), 'las preguntas se entregan una sola vez');
 ok(await waitFor(() => seen.events.some((e) => e.studentId === alUid && e.type === 'quiz_submit')), 'el panel recibe la entrega de las preguntas');
+// Nota al alumno: el panel corrige y guarda solo la puntuación; el alumno la lee, no la clave.
+let alGrade = null;
+al.watchMyGrade(exam.id, (gr) => { alGrade = gr; });
+const g2 = gradeStudent(q0.questions, q0.key, await prof.getAnswersOf(exam.id, alUid), exam.id, alUid);
+await prof.setGrade(exam.id, alUid, { score: g2.score, total: g2.total });
+ok(await waitFor(() => alGrade?.score === 5 && alGrade.total === 5), 'el alumno recibe su nota tras entregar');
+ok(await rejects(al.setGrade(exam.id, alUid, { score: 5, total: 5 })), 'el alumno no puede ponerse la nota');
+let grades = null;
+prof.watchGrades(exam.id, (gs) => { grades = gs; });
+ok(await waitFor(() => grades?.[alUid]?.score === 5), 'el panel ve las notas guardadas');
 ok(await rejects(prof.editExam(exam.id, { ...EXAM_INPUT, name: 'Tarde' })), 'empezado, ya no se puede editar la configuración');
 ok(await waitFor(() => alMeta?.status === 'active' && alMeta.startedAt > 0), 'el alumno recibe el inicio del examen');
 

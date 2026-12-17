@@ -1,7 +1,7 @@
 // Pestaña «Preguntas» del alumno: enunciados con sus datos, respuestas que se guardan al escribir.
 // Los datos, el orden de las opciones y el de las preguntas salen de quiz.js (iguales a los que usa
 // el panel para corregir). El alumno no ve la solución ni si ha acertado.
-import { esc, fmtTime } from '../common.js';
+import { esc, fmtTime, fmtGrade } from '../common.js';
 import { t, locale } from '../i18n/index.js';
 import { variantOf, fillText, parseAnswer, gapParts, questionOrder } from '../quiz.js';
 
@@ -12,7 +12,7 @@ const SAVE_DELAY_MS = 600;
  * Monta la vista en `root`. save(ruta, valor|null) → promesa que se resuelve cuando el servidor
  * confirma; la ruta es el índice de la pregunta o, en huecos, 'pregunta/hueco'.
  * submit() → promesa: entrega las preguntas sin terminar el examen (botón al final de la hoja).
- * Devuelve { setQuestions, setShuffle, setAnswers, setLocked, setSubmitted, renderTexts, count, unsaved }.
+ * Devuelve { setQuestions, setShuffle, setAnswers, setLocked, setSubmitted, setGrade, renderTexts, count, unsaved }.
  */
 export function mountQuizView(root, { examId, uid, save, submit }) {
   let questions = [];
@@ -23,6 +23,8 @@ export function mountQuizView(root, { examId, uid, save, submit }) {
   let locked = false;
   let submittedAt = null;    // hora de entrega de las preguntas (desde ahí, solo lectura)
   const isLocked = () => locked || submittedAt != null;
+  let gradeOn = false;        // el examen muestra la nota al entregar (meta.showGrade)
+  let grade = null;           // { score, total } cuando el panel la ha calculado
 
   // Una «ruta» por casilla: '3' (numérica u opción múltiple) o '3/1' (hueco 1 de la pregunta 3).
   const savedAt = (path) => {
@@ -37,6 +39,7 @@ export function mountQuizView(root, { examId, uid, save, submit }) {
       ${order.map((qi, pos) => card(questions[qi], qi, pos)).join('')}
       <div class="qv-submit">
         <p class="qv-submitted" ${submittedAt ? '' : 'hidden'}>${submittedAt ? esc(t('qv.submitted', { time: fmtTime(submittedAt) })) : ''}</p>
+        <p class="qv-grade strong" hidden></p>
         <div class="qv-ask" ${submittedAt ? 'hidden' : ''}>
           <button type="button" class="btn-primary qv-submit-btn">${esc(t('qv.submit'))}</button>
           <span class="small muted">${esc(t('qv.submitHint'))}</span>
@@ -54,6 +57,15 @@ export function mountQuizView(root, { examId, uid, save, submit }) {
     </div>`;
     questions.forEach((q, i) => { fill(q, i, true); renderState(i); });
     applyLock();
+    renderGrade();
+  }
+
+  /** Tras entregar, la nota (o que llegará enseguida), si el examen la muestra. */
+  function renderGrade() {
+    const el = root.querySelector('.qv-grade');
+    if (!el) return;
+    el.hidden = !(gradeOn && submittedAt);
+    el.textContent = grade ? t('qv.grade', { grade: fmtGrade(grade) }) : t('qv.gradePending');
   }
 
   // ---------- Entregar las preguntas (confirmación dentro de la página: confirm() saca de pantalla completa) ----------
@@ -218,6 +230,12 @@ export function mountQuizView(root, { examId, uid, save, submit }) {
       if (ts == null || submittedAt === ts) return;
       submittedAt = ts;
       render();
+    },
+    /** Si el examen muestra la nota y, cuando llega, la nota ({ score, total } o null). */
+    setGrade(on, g) {
+      gradeOn = !!on;
+      grade = g || null;
+      renderGrade();
     },
     get submitted() { return submittedAt != null; },
     renderTexts: render,

@@ -66,11 +66,12 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
 ```
 /codes/{code}                      { examId, ownerUid }        solo exámenes no finalizados
 /exams/{examId}/meta               { name, durationMin, mode, tools[], toleranceMs, alertText,
-                                     status, code, ownerUid, createdAt, startedAt?, endedAt?, shuffle? }
+                                     status, code, ownerUid, createdAt, startedAt?, endedAt?, shuffle?, showGrade? }
 /exams/{examId}/questions/{i}      { type: num|mc|gap, text, points, unit?, vars?[], options?[] }
 /exams/{examId}/key/{i}            num { formula, tol } · mc { correct } · gap { tol, gaps[] }   solo el profesor
 /exams/{examId}/answers/{uid}/{i}  número (num, mc) | { hueco: texto } (gap)
 /exams/{examId}/quizSubmitted/{uid} ts                         entregó las preguntas (una sola vez)
+/exams/{examId}/grades/{uid}       { score, total }            nota que ve el alumno (la escribe el panel)
 /exams/{examId}/lastNum            n                           último número de orden asignado
 /exams/{examId}/students/{uid}     { name, code, num, joinedAt }   num = número de orden (1, 2, 3…)
 /exams/{examId}/presence/{uid}     { online, changedAt }       onDisconnect() lo pone a false
@@ -139,8 +140,13 @@ datos para corregir sin guardarlos. Con `meta.shuffle`, cada alumno ve las pregu
   para todos. Cada pregunta como la vio el alumno (sus datos, el orden de sus opciones, en qué posición la vio), su
   respuesta, la correcta y los puntos; «Imprimir o guardar en PDF» (CSS de impresión, una hoja por página). Borrar un
   examen con preguntas ya empezado avisa de que se borran las respuestas.
+- **Nota al alumno** (`meta.showGrade`, casilla del diálogo «Cuestionario», desmarcada por defecto; solo en espera):
+  el alumno no puede leer la clave, así que la nota la calcula el **panel** (`syncGrades()` en panel.js) en cuanto
+  el alumno entrega el cuestionario o termina el examen, y guarda solo `{ score, total }` en `/grades/{uid}`. Las
+  reglas: escribe el profesor, con la opción activa y el alumno ya entregado; lee cada alumno la suya. El alumno la
+  ve bajo «Cuestionario entregado» y en la pantalla final. Si el panel no está abierto, se calcula al abrirlo.
 - «Duplicar examen» (panel, en cualquier estado): crea otro examen en espera con la misma configuración,
-  herramientas, preguntas y `shuffle`, y otro código (`duplicateExam()`).
+  herramientas, preguntas, `shuffle` y `showGrade`, y otro código (`duplicateExam()`).
 
 ## Permisos de profesor
 
