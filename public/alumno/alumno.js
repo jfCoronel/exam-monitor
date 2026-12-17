@@ -588,9 +588,6 @@ function syncToolsEmptyText() {
 
 // ---------- Arranque ----------
 (async function boot() {
-  if ('serviceWorker' in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register('../sw.js').catch(() => {});
-  }
   setAwayTitle(false);
   render();
   if (!session) return;

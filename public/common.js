@@ -139,4 +139,14 @@ export function mountFooter(root = document) {
   for (const el of root.querySelectorAll('.site-footer')) {
     el.innerHTML = `© 2026 Juan F. Coronel · Exam Monitor v${VERSION} · <a href="https://jfcoronel.org" target="_blank" rel="noopener">jfcoronel.org</a>`;
   }
+  registerServiceWorker();
+}
+
+/**
+ * Service worker en todas las páginas (todas montan el pie), no solo en la del alumno: es lo que hace que,
+ * tras publicar, se vea la versión nueva al recargar (ver sw.js). Su ruta, relativa a este módulo.
+ */
+function registerServiceWorker() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
+  navigator.serviceWorker.register(new URL('./sw.js', import.meta.url)).catch(() => {});
 }
