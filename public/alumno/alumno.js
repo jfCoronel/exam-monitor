@@ -95,6 +95,7 @@ function renderDone() {
   // Nota del cuestionario: solo si el examen la muestra y el alumno llegó a ver las preguntas.
   $('#done-grade').hidden = !(exam.showGrade && enteredExam && quizQuestions.length);
   $('#done-grade').textContent = myGrade ? t('done.grade', { grade: fmtGrade(myGrade) }) : t('done.gradePending');
+  $('#done-grade').classList.toggle('pending', !myGrade);
 }
 
 function renderExamBar() {

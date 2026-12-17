@@ -127,6 +127,10 @@ legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
 .q-answer label { font-weight: 400; font-size: .875rem; margin: 0; }
 .q-formula { font-family: ui-monospace, monospace; }
 .q-answer.only-tol { grid-template-columns: 1fr; max-width: 12rem; }
+/* Nota del cuestionario que ve el alumno (pestaña y pantalla final): grande y en un recuadro */
+.grade-box { display: inline-block; margin: 8px 0 0; padding: 10px 20px; border: 2px solid var(--pen);
+  border-radius: var(--r-md); background: var(--pen-soft); color: var(--ink); font-size: 1.5rem; font-weight: 700; }
+.grade-box.pending { font-size: 1rem; font-weight: 400; border-style: dashed; }
 .check { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 0 0 12px; }
 .check input { width: auto; margin: 0; }
 /* Ejemplo bajo el enunciado, según el tipo de pregunta */

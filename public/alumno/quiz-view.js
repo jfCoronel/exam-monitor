@@ -39,7 +39,7 @@ export function mountQuizView(root, { examId, uid, save, submit }) {
       ${order.map((qi, pos) => card(questions[qi], qi, pos)).join('')}
       <div class="qv-submit">
         <p class="qv-submitted" ${submittedAt ? '' : 'hidden'}>${submittedAt ? esc(t('qv.submitted', { time: fmtTime(submittedAt) })) : ''}</p>
-        <p class="qv-grade strong" hidden></p>
+        <p class="qv-grade grade-box" hidden></p>
         <div class="qv-ask" ${submittedAt ? 'hidden' : ''}>
           <button type="button" class="btn-primary qv-submit-btn">${esc(t('qv.submit'))}</button>
           <span class="small muted">${esc(t('qv.submitHint'))}</span>
@@ -66,6 +66,7 @@ export function mountQuizView(root, { examId, uid, save, submit }) {
     if (!el) return;
     el.hidden = !(gradeOn && submittedAt);
     el.textContent = grade ? t('qv.grade', { grade: fmtGrade(grade) }) : t('qv.gradePending');
+    el.classList.toggle('pending', !grade);
   }
 
   // ---------- Entregar las preguntas (confirmación dentro de la página: confirm() saca de pantalla completa) ----------
