@@ -489,6 +489,8 @@ export default {
   'quiz.err.emptyGap': "hay un hueco vacío: escribe dentro la respuesta, [[respuesta]].",
   'qv.gap': "Pregunta {q}, hueco {n}",
   'panel.duplicate': "Duplicar examen",
+  'panel.duplicated': 'Copia creada, en espera: «{name}». Sigues en el examen original.',
+  'panel.openCopy': 'Abrir la copia',
   'panel.duplicatePrompt': "Nombre del examen nuevo (misma configuración, webs y cuestionario; otro código):",
   'panel.copyName': "{name} (copia)",
   'quiz.points': 'Puntos',

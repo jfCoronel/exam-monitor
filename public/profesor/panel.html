@@ -60,10 +60,14 @@
         <button id="btn-quiz" hidden></button>
         <button id="btn-duration" hidden data-i18n="panel.duration">Cambiar duración</button>
         <button class="btn-danger" id="btn-end" hidden data-i18n="panel.end">Finalizar examen</button>
-        <button id="btn-duplicate" data-i18n="panel.duplicate">Duplicar examen</button>
         <button id="btn-project" data-i18n="panel.project">Proyectar código</button>
-        <button class="btn-quiet" id="btn-delete" data-i18n="panel.delete">Borrar examen</button>
+        <!-- Acciones sobre el examen en sí, aparte de las de prepararlo y aplicarlo -->
+        <span class="exam-admin">
+          <button class="btn-quiet" id="btn-duplicate" data-i18n="panel.duplicate">Duplicar examen</button>
+          <button class="btn-quiet btn-quiet-danger" id="btn-delete" data-i18n="panel.delete">Borrar examen</button>
+        </span>
       </div>
+      <p class="dup-done" id="dup-done" role="status" hidden></p>
     </header>
 
     <section class="join-strip">

@@ -246,8 +246,13 @@ $('#btn-duplicate').addEventListener('click', async () => {
   if (name == null || !name.trim()) return;
   const btn = $('#btn-duplicate'); btn.disabled = true;
   try {
-    const created = await be.duplicateExam(exam.id, name.trim().slice(0, 120));
-    location.href = `panel.html?exam=${encodeURIComponent(created.id)}`;
+    const copyName = name.trim().slice(0, 120);
+    const created = await be.duplicateExam(exam.id, copyName);
+    // Se queda en este examen (por si se quiere borrar después de copiarlo); la copia, a un clic.
+    const box = $('#dup-done');
+    box.innerHTML = `${esc(t('panel.duplicated', { name: copyName }))}
+      <a href="panel.html?exam=${encodeURIComponent(created.id)}">${esc(t('panel.openCopy'))}</a>`;
+    box.hidden = false;
   } catch (err) {
     alert(t(`err.${err.code || 'network'}`));
   } finally { btn.disabled = false; }

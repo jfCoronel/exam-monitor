@@ -199,6 +199,7 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       Con Sider real (21/12/2026): mete `<chatgpt-sidebar>` antes de que arranque la página; nuestros elementos
       van marcados con `data-own` (v0.8.8). En la sala de espera se le pide que la desactive antes de entrar.
       Opción por examen (por defecto, sí) para no dejar entrar con ella; el profesor puede «Dejar entrar» (v0.8.9).
+      Comprobado con Sider real el 21/12/2026 (v0.8.9): aviso y bloqueo en la espera, «Dejar entrar» y registro.
 - [ ] fProperties y pSolver avisan por `postMessage` a la página del examen si una extensión les mete
       elementos (desde fuera no se ve dentro de sus iframes). Solo cubre extensiones que actúan dentro del iframe
       y no en la página principal; en otras webs no se puede (lo cubriría la extensión de navegador). Aplazado.
@@ -216,8 +217,8 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       (dispara `load` igual y no se leen sus cabeceras; comprobado en Chrome): por eso la vista previa.
       Blackboard de la US (ev.us.es) y Moodle por defecto no se dejan incrustar.
 - [x] Cambiar las herramientas durante el examen desde el panel (v0.7.0). El alumno no pierde lo hecho
-      en las que siguen. Falta comprobar en un navegador con ventana (no headless) que quitar la
-      herramienta que tiene el foco no da una salida falsa.
+      en las que siguen. Comprobado a mano el 21/12/2026: quitar la herramienta que tiene el foco no da una
+      salida falsa.
 - [x] `{nombre}` y `{num}` en la URL de una herramienta, sustituidos por los datos de cada alumno: tests tipo
       test con Google Forms (orden aleatorio, enlace rellenado previamente) cruzables con el panel (v0.7.5). Conversión automática del enlace, ayuda, formulario sin sesión de Google y sin ventanas emergentes (v0.7.6). Guía «Exámenes con Google Forms» en public/ayuda/, enlazada desde el editor de herramientas e imprimible como PDF (v0.7.7).
 - [x] Preparar el examen antes: en espera se edita toda la configuración («Editar examen») y la lista muestra el
@@ -235,6 +236,7 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
 - [x] Navegador automatizado (`navigator.webdriver`: Playwright, Selenium, agentes que lo manejan): se trata como una
       extensión (aviso, bloqueo de la entrada y «Dejar entrar»), v0.8.9. No lo ve si el agente se conecta a un Chrome
       normal abierto con depuración remota.
+      Comprobado a mano el 21/12/2026: controlar la página desde fuera (otro programa) se detecta.
 
 ### Fase 4 — Verificación en navegadores y piloto
 

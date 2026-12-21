@@ -489,6 +489,8 @@ export default {
   'quiz.err.emptyGap': "a blank is empty: write the answer inside, [[answer]].",
   'qv.gap': "Question {q}, blank {n}",
   'panel.duplicate': "Duplicate exam",
+  'panel.duplicated': 'Copy created, waiting: “{name}”. You are still on the original exam.',
+  'panel.openCopy': 'Open the copy',
   'panel.duplicatePrompt': "Name of the new exam (same settings, websites and quiz; a new code):",
   'panel.copyName': "{name} (copy)",
   'quiz.points': 'Points',

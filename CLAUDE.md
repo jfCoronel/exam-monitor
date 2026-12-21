@@ -163,7 +163,8 @@ datos para corregir sin guardarlos. Con `meta.shuffle`, cada alumno ve las pregu
   tú). Para ejercicios de clase: si se repiten preguntas con otro grupo, las de opción múltiple y huecos de texto se
   habrían filtrado.
 - «Duplicar examen» (panel, en cualquier estado): crea otro examen en espera con la misma configuración,
-  herramientas, preguntas, `shuffle`, `showGrade` y `showSolutions`, y otro código (`duplicateExam()`).
+  herramientas, preguntas, `shuffle`, `showGrade` y `showSolutions`, y otro código (`duplicateExam()`). El panel se queda en el
+  examen original (por si se quiere borrar) y ofrece «Abrir la copia». «Duplicar» y «Borrar» van aparte, como botones discretos.
 
 ## Permisos de profesor
 
