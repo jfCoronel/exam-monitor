@@ -215,6 +215,11 @@ al.debug.goOnline();
 ok(await waitFor(() => seen.online.get(alUid) === true), 'reconexión: presencia online');
 ok(await waitFor(() => seen.events.some((e) => e.type === 'reconnected')), 'reconexión registrada');
 
+// Una extensión mete su chat en la página: elemento ajeno, con su descripción, en ámbar (no es incidencia).
+await al.sendEvent(exam.id, { clientId: id(), type: 'foreign_element', what: '<sider-root>', clientTs: Date.now() });
+ok(await waitFor(() => seen.events.some((e) => e.type === 'foreign_element' && e.what === '<sider-root>' && !isInfraction(e, seen.meta))),
+  'elemento ajeno: llega al panel con su descripción y no es incidencia');
+
 // ---------- El alumno termina su examen ----------
 pres.setActive(false);
 await al.submitExam(exam.id, { clientId: id(), clientTs: Date.now() });

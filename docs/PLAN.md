@@ -12,10 +12,11 @@ prueba piloto real.
 ## Estado actual y siguiente paso
 
 *Actualizado el 21/12/2026.* Fases 0, 1 y 2 hechas y publicadas en https://exam-monitor.jfcoronel.org
-(primera prueba real el 29/09/2026). Fase 3 casi terminada (v0.8.5) y cuestionario propio publicado (v0.8.x).
+(primera prueba real el 29/09/2026). Cuestionario propio terminado (v0.8.6: exportar e importar en JSON, que
+hacen de banco de preguntas, y corrección al alumno con el examen finalizado). Fase 3 casi terminada.
 
-1. **Siguiente:** la verificación en Firefox y Safari (fase 4): que usar una web incrustada no cuente como salida.
-2. Del cuestionario: exportar e importar preguntas en JSON y, después, el banco de preguntas.
+1. **Siguiente:** lo que queda de la fase 3 (elementos ajenos en la página, panel por nodos) y la verificación en
+   Firefox y Safari (fase 4): que usar una web incrustada no cuente como salida.
 
 Notas para retomar en otro equipo:
 - Hace falta Node ≥ 22 y Java ≥ 11 en el `PATH` y luego `npm ci`. Con Homebrew:
@@ -192,11 +193,12 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       pestaña hasta que exista la extensión de navegador (v0.5.1).
 - [x] Extensiones de IA que meten su chat dentro de la página: si el foco está en un elemento o iframe
       que no es del examen, cuenta como salida con motivo «extensión» (v0.5.2).
-- [ ] Avisar en el panel (ámbar) si aparecen en la página del examen elementos que no son nuestros
-      (`MutationObserver`), aunque el alumno no llegue a escribir en ellos. Ojo con los falsos positivos
-      (gestores de contraseñas, traductores).
+- [x] Avisar en el panel (ámbar) si aparecen en la página del examen elementos que no son nuestros, aunque el
+      alumno no llegue a escribir en ellos (v0.8.7): se revisan en cada sondeo los hijos de `<html>` y `<body>`;
+      sin gestores de contraseñas ni traductores. El alumno ve un aviso. Probado con Playwright y Chrome.
 - [ ] fProperties y pSolver avisan por `postMessage` a la página del examen si una extensión les mete
-      elementos (desde fuera no se ve dentro de sus iframes).
+      elementos (desde fuera no se ve dentro de sus iframes). Solo cubre extensiones que actúan dentro del iframe
+      y no en la página principal; en otras webs no se puede (lo cubriría la extensión de navegador). Aplazado.
 - [ ] Probar a mano con extensiones de chat flotante (Sider, Monica, Merlin) en Chrome y Edge.
 - [x] Profesores con correo y contraseña además de Google, con verificación del correo obligatoria y
       «¿Has olvidado la contraseña?» (v0.6.0). Hay que activar el método en la consola de Firebase.
@@ -223,8 +225,8 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
 - [x] Tras publicar, Safari reutilizaba hasta 10 min los JS y CSS viejos (GitHub Pages manda `max-age=600`):
       el service worker pide con `cache: 'no-cache'` y se registra en todas las páginas (v0.8.4). Comprobado
       el 21/12/2026: Safari muestra la 0.8.5 con un Cmd+R normal.
-- [ ] Alumno que se une dos veces (otro navegador, almacenamiento borrado): avisar en el panel de
-      nombres duplicados.
+- [x] Alumno que se une dos veces (otro navegador, almacenamiento borrado): el panel avisa de los nombres
+      repetidos (sin mayúsculas, tildes ni espacios de más) en un recuadro ámbar y en cada tarjeta (v0.8.7).
 - [ ] Panel: actualizaciones por nodo en lugar de re-renderizar cada segundo (accesibilidad,
       pendiente nº 7).
 

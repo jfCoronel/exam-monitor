@@ -5,7 +5,7 @@ import { createBackend } from '../backend.js';
 import { mountSignIn } from '../signin.js';
 import { mountToolsEditor } from './tools-editor.js';
 import { mountQuizEditor } from './quiz-editor.js';
-import { gradeStudent, roundSig } from '../quiz.js';
+import { gradeStudent, roundSig, normText } from '../quiz.js';
 import { reviewHtml } from '../review.js';
 
 const be = createBackend();
@@ -366,7 +366,8 @@ function summarize(s) {
     label = t(long ? 'st.awayLong' : 'st.awayShort', { dur: fmtDur(awayNow) }); pill = long ? 'bad pulse' : 'warn';
   } else if (s.entered && exam?.status === 'active') { cls = 'st-ok'; label = t('st.in'); pill = 'ok'; }
   else if (exam?.status === 'active') { label = t('st.notEntered'); pill = 'warn'; }
-  return { infractions, awayMs, awayNow, cls, label, pill };
+  const foreign = [...new Set(s.events.filter((e) => e.type === 'foreign_element').map((e) => e.what || '?'))];
+  return { infractions, awayMs, awayNow, cls, label, pill, foreign };
 }
 
 // ---------- Qué tarjetas se muestran ----------
@@ -374,7 +375,8 @@ function summarize(s) {
 const FILTERS = {
   all: () => true,
   // Lo que pide que el profesor se acerque: fuera, sin conexión, sin entrar o con alguna incidencia.
-  attention: (x) => !x.s.submittedAt && (FILTERS.away(x) || FILTERS.offline(x) || FILTERS.notEntered(x) || FILTERS.flagged(x)),
+  attention: (x) => !x.s.submittedAt && (FILTERS.away(x) || FILTERS.offline(x) || FILTERS.notEntered(x) || FILTERS.flagged(x) ||
+    x.sum.foreign.length > 0),
   away: ({ s }) => !s.submittedAt && !!s.away && exam?.status !== 'finished',
   // También quien está fuera ahora más de la tolerancia, aunque la incidencia no se registra hasta que vuelve.
   flagged: ({ sum }) => sum.infractions > 0 || sum.cls === 'st-away',
@@ -414,6 +416,7 @@ function results(s) {
     infractions: sum.infractions,
     fullscreen: count('fullscreen_exit'),
     disconnects: count('disconnected'),
+    foreign: sum.foreign.length,
     grade: answers && quiz.questions.length ? gradeStudent(quiz.questions, quiz.key, answers[s.id], examId, s.id) : null,
   };
 }
@@ -433,6 +436,7 @@ const COLS = [
   { key: 'infractions', label: 'res.infractions', kind: 'n' },
   { key: 'fullscreen', label: 'res.fullscreen', kind: 'n' },
   { key: 'disconnects', label: 'res.disconnects', kind: 'n' },
+  { key: 'foreign', label: 'res.foreign', kind: 'n' },
 ];
 // Con preguntas, la nota va después del resultado (antes de las columnas de vigilancia).
 const SCORE_COL = { key: 'score', label: 'res.score', kind: 'score', get: (r) => r.grade?.score ?? null };
@@ -589,6 +593,21 @@ function renderAll() {
   list.sort((a, b) => rank(a) - rank(b) || b.sum.infractions - a.sum.infractions ||
     (a.s.num ?? Infinity) - (b.s.num ?? Infinity) || a.s.name.localeCompare(b.s.name, locale(), { sensitivity: 'base' }));
 
+  // Nombres repetidos (sin mayúsculas, tildes ni espacios de más): el mismo alumno unido dos veces (otro navegador,
+  // almacenamiento borrado) o dos alumnos que se llaman igual. Solo se avisa; el profesor lo comprueba en el aula.
+  const byName = new Map();
+  for (const { s } of list) {
+    const k = normText(s.name);
+    byName.set(k, [...(byName.get(k) || []), s]);
+  }
+  const dups = [...byName.values()].filter((g) => g.length > 1);
+  const dupOf = new Map(dups.flatMap((g) => g.map((s) => [s.id, g])));
+  const nums = (g) => g.map((s) => s.num).filter(Boolean).sort((a, b) => a - b).join(', ');
+  $('#dup-names').hidden = !dups.length;
+  $('#dup-names').textContent = dups.length
+    ? t('panel.dupNames', { count: dups.length, list: dups.map((g) => `${g[0].name} (${t('panel.dupNums', { nums: nums(g) })})`).join(' · ') })
+    : '';
+
   const filter = $('#filter').value;
   const shown = list.filter(FILTERS[filter]);
   $('#grid-empty').hidden = list.length > 0;
@@ -600,6 +619,8 @@ function renderAll() {
       <span class="c-line"><span class="pill ${sum.pill}">${esc(sum.label)}</span>
         ${sum.infractions ? `<span class="flags">${esc(t('panel.infractionsShort', { count: sum.infractions }))}</span>` : ''}</span>
       ${sum.awayMs ? `<span class="c-line"><span>${esc(t('panel.awayTotal'))}</span><span>${fmtDur(sum.awayMs)}</span></span>` : ''}
+      ${sum.foreign.length ? `<span class="c-line small c-warn">${esc(t('panel.foreignCard', { what: sum.foreign.join(' ') }))}</span>` : ''}
+      ${dupOf.has(s.id) ? `<span class="c-line small c-warn">${esc(t('panel.dupCard', { nums: nums(dupOf.get(s.id).filter((x) => x !== s)) }))}</span>` : ''}
       ${s.quizSubmittedAt && !s.submittedAt ? `<span class="c-line small">${esc(t('panel.quizSubmitted', { time: fmtTime(s.quizSubmittedAt) }))}</span>` : ''}
     </button>`).join('');
 

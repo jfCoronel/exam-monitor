@@ -463,6 +463,34 @@ function foreignFocus() {
 }
 const monitoring = () => entered && examOpen();
 
+// ---------- Elementos ajenos en la página ----------
+// Las extensiones (chats de IA flotantes…) meten sus elementos fuera de lo que trae el HTML, como hijos de <body> o
+// de <html>; nuestro código solo cambia lo de dentro de OWN_ROOTS. Aunque el alumno no llegue a escribir en ellos,
+// cada uno se registra una vez (foreign_element, en ámbar en el panel; no es incidencia). Se comprueba en cada sondeo.
+// No cuentan scripts y estilos, ni gestores de contraseñas y traductores (falsos positivos habituales).
+const INERT_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'NOSCRIPT', 'TEMPLATE', 'BASE', 'TITLE']);
+const BENIGN = /1password|onepassword|lastpass|bitwarden|dashlane|keeper|nordpass|proton-?pass|enpass|roboform|skiptranslate|goog-te/i;
+const MAX_FOREIGN = 10; // por carga de la página: que una extensión que crea elementos sin parar no inunde el registro
+const foreignSeen = new Set();
+const foreignClass = (el) => (typeof el.className === 'string' ? el.className.trim() : '');
+/** <etiqueta#id.clase>: lo que verá el profesor en el registro. */
+const describeEl = (el) => `<${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${foreignClass(el) ? `.${foreignClass(el).split(/\s+/)[0]}` : ''}>`.slice(0, 120);
+function isForeignEl(el) {
+  if (INERT_TAGS.has(el.tagName) || el === document.head || el === document.body || OWN_ROOTS.includes(el)) return false;
+  if (el.tagName === 'IFRAME' && el.src.includes('/__/auth/')) return false; // iframe de Firebase Auth
+  return !BENIGN.test(`${el.tagName} ${el.id} ${foreignClass(el)} ${[...el.attributes].map((a) => a.name).join(' ')}`);
+}
+function checkForeign() {
+  for (const el of [...document.documentElement.children, ...(document.body?.children || [])]) {
+    if (foreignSeen.size >= MAX_FOREIGN || !isForeignEl(el)) continue;
+    const what = describeEl(el);
+    if (foreignSeen.has(what)) continue;
+    foreignSeen.add(what);
+    sendEvent('foreign_element', { what });
+    if (!notice) showToast(t('alert.foreign'));
+  }
+}
+
 function startMonitoring() {
   if (pollTimer) return;
   pollTimer = setInterval(check, POLL_MS);
@@ -479,6 +507,7 @@ function stopMonitoring() {
 
 function check() {
   if (!monitoring()) return;
+  checkForeign();
   const visible = document.visibilityState === 'visible';
   const foreign = visible && document.hasFocus() && foreignFocus();
   const focused = visible && document.hasFocus() && !foreign;

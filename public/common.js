@@ -122,7 +122,7 @@ export const isInfraction = (e, exam) =>
   (e.type === 'away_end' && (e.durationMs ?? 0) >= (exam?.toleranceMs ?? 0)) || e.type === 'page_leave';
 
 export const isNotable = (e, exam) =>
-  isInfraction(e, exam) || ['page_leave', 'disconnected', 'fullscreen_exit'].includes(e.type);
+  isInfraction(e, exam) || ['page_leave', 'disconnected', 'fullscreen_exit', 'foreign_element'].includes(e.type);
 
 export function reasonText(reason) {
   if (!reason) return t('reason.blur');
@@ -134,6 +134,7 @@ export function eventText(e) {
   switch (e.type) {
     case 'away_start': return t('ev.away_start', { reason: reasonText(e.reason) });
     case 'away_end': return t('ev.away_end', { dur: fmtDur(e.durationMs ?? 0) });
+    case 'foreign_element': return t('ev.foreign_element', { what: e.what || '?' });
     default: return t(`ev.${e.type}`);
   }
 }

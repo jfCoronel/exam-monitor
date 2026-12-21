@@ -75,7 +75,7 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
 /exams/{examId}/lastNum            n                           último número de orden asignado
 /exams/{examId}/students/{uid}     { name, code, num, joinedAt }   num = número de orden (1, 2, 3…)
 /exams/{examId}/presence/{uid}     { online, changedAt }       onDisconnect() lo pone a false
-/exams/{examId}/events/{uid}/{clientId}  { type, ts, clientTs?, durationMs?, reason? }
+/exams/{examId}/events/{uid}/{clientId}  { type, ts, clientTs?, durationMs?, reason?, what? }
 /exams/{examId}/submitted/{uid}    ts                          el alumno terminó (una sola vez)
 /teachers/{uid}/exams/{examId}     { name, code, createdAt }
 /teachers/{uid}/favorites          { 0: { name, url }, 1: … } | false   herramientas favoritas del profesor
@@ -189,7 +189,7 @@ datos para corregir sin guardarlos. Con `meta.shuffle`, cada alumno ve las pregu
 ## Eventos
 
 Tipos: `exam_enter`, `away_start`, `away_end`, `fullscreen_exit`, `page_leave`, `disconnected`,
-`reconnected`, `exam_submit`, `quiz_submit`. Solo se aceptan con el examen `active`, del propio alumno y si no ha terminado.
+`reconnected`, `exam_submit`, `quiz_submit`, `foreign_element`. Solo se aceptan con el examen `active`, del propio alumno y si no ha terminado.
 
 - `exam_submit`: botón «Terminar examen» de la barra (confirmación dentro de la página, no `confirm()`).
   Se escribe junto con `/submitted/{uid}` en una sola actualización; desde ahí las reglas rechazan
@@ -200,6 +200,10 @@ Situación de cada alumno en el panel (`summarize()` en panel.js; si coinciden, 
 No entregó (examen cerrado sin «Terminar») · Sin conexión · Fuera Ns · incidencia (≥ tolerancia, rojo) ·
 Fuera Ns (dentro de la tolerancia, ámbar) · En el examen · Sin empezar (unido, examen en marcha, sin `exam_enter`) ·
 En la sala de espera. «Con incidencias» no es una situación sino un filtro sobre el historial.
+
+Nombres repetidos (comparados con `normText()`: sin mayúsculas, tildes ni espacios de más): recuadro ámbar sobre las
+tarjetas y una línea en cada una («Mismo nombre que el nº 3»). Puede ser un alumno unido dos veces o dos que se llaman
+igual; solo se avisa.
 
 Con el examen finalizado, el panel cambia contadores y tarjetas por una tabla de resultados (`results()` y `COLS` en
 panel.js): tiempo en el examen (de `exam_enter` a la entrega o al cierre), tiempo fuera, % fuera, salidas, incidencias
@@ -229,6 +233,12 @@ que cuelga de lo que trae el HTML o un iframe de herramienta creado por nosotros
 de IA (Sider, Monica…) meten su chat dentro de la página y escribir ahí no quita el foco a la página;
 si `document.activeElement` es un elemento o iframe ajeno, cuenta como salida con motivo `extension`.
 Las extensiones de panel lateral o ventana emergente (Claude, Gemini) ya se detectan como `blur`.
+
+**Elementos ajenos** (`checkForeign()`, en cada sondeo): todo hijo de `<html>` o `<body>` que no venga en el HTML es de
+una extensión (nuestro código solo cambia lo de dentro de `OWN_ROOTS`). Cada uno se registra una vez
+(`foreign_element`, con `what` = `<etiqueta#id.clase>`, máx. 10 por carga) aunque el alumno no escriba en él, y el
+alumno ve un aviso breve. No cuentan scripts y estilos, ni gestores de contraseñas y traductores (`BENIGN`). En el
+panel: ámbar (no es incidencia), una línea en la tarjeta, filtro «Requieren atención» y columna «Elementos ajenos».
 No se ve lo que una extensión meta dentro de los iframes de las herramientas.
 
 El alumno ve en la barra su **tiempo fuera acumulado** («Fuera: 12 s»), también en el aviso al volver y en la

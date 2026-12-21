@@ -175,6 +175,11 @@ test('eventos y ciclo de vida', async (t) => {
   await t.test('tipo de evento no válido', () => assertFails(event('al1', 'c3', { type: 'hack' })));
   await t.test('durationMs solo en away_end', () => assertFails(event('al1', 'c4', { type: 'away_start', durationMs: 5 })));
   await t.test('durationMs fuera de rango', () => assertFails(event('al1', 'c5', { type: 'away_end', durationMs: -1 })));
+  await t.test('elemento ajeno con su descripción', () =>
+    assertSucceeds(event('al1', 'c20', { type: 'foreign_element', what: '<sider-root#sider>' })));
+  await t.test('what solo en foreign_element', () => assertFails(event('al1', 'c21', { type: 'away_start', what: '<x>' })));
+  await t.test('what de 120 caracteres como mucho', () =>
+    assertFails(event('al1', 'c22', { type: 'foreign_element', what: 'x'.repeat(121) })));
   await t.test('ts lo pone el servidor, no el cliente', () =>
     assertFails(anon('al1').ref(`exams/${EXAM}/events/al1/c6`).set({ type: 'exam_enter', ts: 1 })));
   await t.test('no escribe eventos de otro alumno', () =>
