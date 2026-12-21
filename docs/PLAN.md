@@ -221,7 +221,8 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       (`enteredKey` en alumno.js); registra `exam_enter` y pide volver a pantalla completa con un diálogo (v0.8.5).
       Probado con Playwright y Chrome contra los emuladores.
 - [x] Tras publicar, Safari reutilizaba hasta 10 min los JS y CSS viejos (GitHub Pages manda `max-age=600`):
-      el service worker pide con `cache: 'no-cache'` y se registra en todas las páginas (v0.8.4).
+      el service worker pide con `cache: 'no-cache'` y se registra en todas las páginas (v0.8.4). Comprobado
+      el 21/12/2026: Safari muestra la 0.8.5 con un Cmd+R normal.
 - [ ] Alumno que se une dos veces (otro navegador, almacenamiento borrado): avisar en el panel de
       nombres duplicados.
 - [ ] Panel: actualizaciones por nodo en lugar de re-renderizar cada segundo (accesibilidad,
@@ -258,12 +259,14 @@ bloque de una asignatura.
 Siguientes pasos al retomar:
 - [x] Recoger lo que haya visto el autor al probar la v0.8.0: «Webs» y «Cuestionario» como nombres, ejemplos bajo
   el enunciado, vista previa de huecos sin soluciones (v0.8.1).
-- [ ] Banco de preguntas del profesor («Mis preguntas»): guardar una pregunta o todas las de un examen, y añadirlas
-  a otro. Acordar antes el diseño (¿por asignatura o bloque?, ¿etiquetas?).
-- [ ] Exportar e importar preguntas en un fichero JSON para compartirlas con otros profesores (después, compartir
-  directamente entre cuentas).
+- [x] Banco de preguntas: decidido el 21/12/2026 hacerlo con ficheros JSON (uno por asignatura o bloque) en lugar de
+  dentro de la app. Se eligen qué preguntas exportar, se amplía un fichero existente sin repetir y al importar se
+  eligen cuáles añadir (v0.8.6). Si más adelante hace falta buscar entre todas, el banco puede usar el mismo formato.
+- [x] Exportar e importar preguntas en un fichero JSON para compartirlas con otros profesores (v0.8.6).
+- [ ] Compartir preguntas directamente entre cuentas (sin pasar por un fichero).
 - [x] El alumno puede ver su nota al entregar (opción por examen, la calcula el panel: v0.8.2).
-- [ ] Ver también las soluciones, como ejercicio de clase: solo con el examen finalizado, para que no se filtren.
+- [x] Ver también las soluciones, como ejercicio de clase: el alumno ve su hoja corregida solo con el examen finalizado
+  (opción por examen, v0.8.6).
 - [ ] Más adelante: informe PDF del examen completo (punto 11) y varios supervisores (punto 12).
 
 ## Después de la v1.0

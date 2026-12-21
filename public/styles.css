@@ -133,6 +133,19 @@ legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
 .grade-box.pending { font-size: 1rem; font-weight: 400; border-style: dashed; }
 .check { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 0 0 12px; }
 .check input { width: auto; margin: 0; }
+/* Importar y exportar preguntas */
+.q-io { padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.q-io .row { gap: 8px; }
+.q-io-msg { margin: 6px 0 0; }
+.q-io-msg.error { color: var(--bad); }
+.q-pick { margin-top: 10px; padding: 12px; border: 1px solid var(--pen); border-radius: var(--r-md); background: #fff; }
+.q-pick-list { max-height: 40vh; overflow-y: auto; margin: 8px 0; }
+.q-pick-list .check { margin: 0 0 6px; align-items: flex-start; }
+.q-pick .row { gap: 8px; }
+.q-pick-dup { margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--warn-soft); color: var(--warn); font-size: .85em; white-space: nowrap; }
+.q-pick-ask { margin: 0 0 8px; color: var(--warn); font-weight: 600; }
+.q-sel-l { margin: 0; display: inline-flex; }
+.q-sel { width: 18px; height: 18px; }
 /* Ejemplo bajo el enunciado, según el tipo de pregunta */
 .q-help { margin-top: 8px; }
 .q-example { margin: 0 0 4px; padding: 8px 12px; border-left: 3px solid var(--pen); background: var(--pen-soft); font-size: .875rem; overflow-wrap: anywhere; }
@@ -240,3 +253,17 @@ body:has(#view-exam:not([hidden])) .site-footer { display: none; }
 
 /* Solo para lectores de pantalla */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* Hojas de revisión (review.js): en el panel del profesor y en la corrección que ve el alumno */
+.rv-sheet { padding-bottom: 24px; }
+.rv-sheet + .rv-sheet { border-top: 2px solid var(--line); padding-top: 24px; }
+.rv-head h2 { margin: 4px 0; }
+.rv-q { border-top: 1px solid var(--line); padding: 12px 0; }
+.rv-q h3 { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 1rem; margin: 0 0 6px; }
+.rv-points { margin-left: auto; font-weight: 700; }
+.rv-options { list-style: none; padding: 0; margin: 6px 0; }
+.rv-options li { padding: 2px 0; }
+.rv-options li.chosen { font-weight: 700; }
+.rv-mark.ok { color: var(--ok); font-weight: 700; }
+.rv-mark.bad { color: var(--bad); font-weight: 700; }
+.rv-gap { background: var(--pen-soft); border-radius: 4px; padding: 0 4px; }

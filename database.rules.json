@@ -167,6 +167,9 @@
           "showGrade": {
             ".validate": "newData.isBoolean() && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
           },
+          "showSolutions": {
+            ".validate": "newData.isBoolean() && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
+          },
           "$other": {
             ".validate": false
           }
@@ -303,6 +306,7 @@
           }
         },
         "key": {
+          ".read": "auth != null && root.child('exams/' + $examId + '/students/' + auth.uid).exists() && root.child('exams/' + $examId + '/meta/status').val() === 'finished' && root.child('exams/' + $examId + '/meta/showSolutions').val() === true",
           ".write": "auth != null && root.child('exams/' + $examId + '/meta/ownerUid').val() === auth.uid && root.child('exams/' + $examId + '/meta/status').val() === 'waiting'",
           "$i": {
             ".validate": "$i.matches(/^[0-9]{1,2}$/)",

@@ -2,6 +2,8 @@ import { $, esc, uid, fmtClock, fmtDur, fmtTime, fmtGrade, mountFooter, GRACE_MS
 import { t, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
 import { mountQuizView } from './quiz-view.js';
+import { reviewHtml } from '../review.js';
+import { gradeStudent } from '../quiz.js';
 
 const SESSION_KEY = 'examMonitor.alumno';
 const NAME_KEY = 'examMonitor.ultimoNombre';
@@ -103,7 +105,29 @@ function renderDone() {
   $('#done-grade').hidden = !(exam.showGrade && enteredExam && quizQuestions.length);
   $('#done-grade').textContent = myGrade ? t('done.grade', { grade: fmtGrade(myGrade) }) : t('done.gradePending');
   $('#done-grade').classList.toggle('pending', !myGrade);
+  // Corrección (meta.showSolutions): las reglas solo dejan leer la clave con el examen finalizado.
+  const finished = exam.status === 'finished';
+  $('#done-review-box').hidden = !(exam.showSolutions && enteredExam && quizQuestions.length);
+  $('#done-review-wait').hidden = finished;
+  $('#btn-review').hidden = !finished || !!$('#done-review').innerHTML;
 }
+
+$('#btn-review').addEventListener('click', async () => {
+  const btn = $('#btn-review');
+  btn.disabled = true;
+  $('#done-review-error').hidden = true;
+  try {
+    const examId = session.examId, me = be.currentUser().uid;
+    const [quiz, answers] = await Promise.all([be.getQuiz(examId), be.getMyAnswers(examId)]);
+    const grade = gradeStudent(quiz.questions, quiz.key, answers, examId, me);
+    $('#done-review').innerHTML = reviewHtml({ exam, quiz, answers, grade,
+      student: { id: me, name: session.name, num: session.num }, times: { submittedAt }, forStudent: true });
+    btn.hidden = true;
+  } catch (err) {
+    $('#done-review-error').textContent = t(`err.${err.code || 'network'}`);
+    $('#done-review-error').hidden = false;
+  } finally { btn.disabled = false; }
+});
 
 function renderExamBar() {
   $('#bar-student').textContent = studentLabel(session);
@@ -187,6 +211,7 @@ function watchQuiz() {
 function stopSession() {
   stopQuiz?.(); stopQuiz = null; quizQuestions = [];
   stopGrade?.(); stopGrade = null; myGrade = null;
+  $('#done-review').innerHTML = '';
   if (quizView) { $('#quiz-pane')?.remove(); quizView = null; }
   stopMeta?.(); stopMeta = null;
   stopMyEvents?.(); stopMyEvents = null; myEvents = {};

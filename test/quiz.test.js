@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   seededRandom, varChoices, variantOf, compileFormula, evalFormula, fillText, parseAnswer, isClose,
   gradeStudent, checkQuestion, roundSig, questionOrder, splitGaps, joinGaps, gapParts, normText,
+  quizToFile, quizFromFile, mergeQuizzes, questionKey,
 } from '../public/quiz.js';
 
 const Q_GAS = {
@@ -165,4 +166,59 @@ test('checkQuestion en huecos', () => {
   assert.equal(checkQuestion(q, { tol: 1, gaps: [] }).code, 'noGaps');
   assert.equal(checkQuestion(q, { tol: 1, gaps: [{ answers: [] }] }).code, 'emptyGap');
   assert.equal(checkQuestion(q, { tol: 1, gaps: [{ formula: 'Q*2' }] }).code, 'var');
+});
+
+test('exportar e importar: el fichero se lee igual que se escribió', () => {
+  const gap = splitGaps('El aire es [[nitrógeno; N2]] y {m} kg ocupan [[= m/1.2]] m³.');
+  const quiz = {
+    questions: [Q_GAS, Q_MC, { type: 'gap', text: gap.text, points: 2, vars: [{ name: 'm', min: 1, max: 5, step: 1 }] }],
+    key: [K_GAS, K_MC, { tol: 2, gaps: gap.gaps }],
+  };
+  const file = JSON.parse(JSON.stringify(quizToFile(quiz))); // como si se guardara y se volviera a abrir
+  assert.equal(file.format, 'exam-monitor-quiz');
+  // Legible a mano: la solución junto a la pregunta y los huecos como en el editor.
+  assert.equal(file.questions[0].formula, K_GAS.formula);
+  assert.equal(file.questions[1].correct, 0);
+  assert.equal(file.questions[2].text, 'El aire es [[nitrógeno; N2]] y {m} kg ocupan [[= m/1.2]] m³.');
+  const back = quizFromFile(file);
+  assert.deepEqual(back.questions[0], { ...Q_GAS });
+  assert.deepEqual(back.key[0], K_GAS);
+  assert.deepEqual(back.questions[1], Q_MC);
+  assert.deepEqual(back.key[1], K_MC);
+  assert.equal(back.questions[2].text, gap.text);
+  assert.deepEqual(back.key[2], { tol: 2, gaps: gap.gaps });
+  // Y lo importado pasa la misma comprobación que el editor.
+  back.questions.forEach((q, i) => assert.equal(checkQuestion(q, back.key[i]), null));
+});
+
+test('importar: rechaza lo que no es un cuestionario de Exam Monitor', () => {
+  for (const bad of [null, {}, { format: 'otro', questions: [] }, { format: 'exam-monitor-quiz' },
+    { format: 'exam-monitor-quiz', questions: [{ type: 'essay', text: 'x' }] }]) {
+    assert.throws(() => quizFromFile(bad), /bad_file/);
+  }
+});
+
+test('importar: los campos que faltan o están mal quedan vacíos para corregirlos en el editor', () => {
+  const { questions, key } = quizFromFile({ format: 'exam-monitor-quiz', questions: [{ type: 'num', text: 7, points: 'dos' }] });
+  assert.deepEqual(questions[0], { type: 'num', text: '', points: 1, unit: '', vars: [] });
+  assert.deepEqual(key[0], { formula: '', tol: 1 });
+  assert.ok(checkQuestion(questions[0], key[0])); // el editor lo marcará como error
+});
+
+test('ampliar un fichero: añade las nuevas y no repite las que ya estaban', () => {
+  const file = quizFromFile(JSON.parse(JSON.stringify(quizToFile({ questions: [Q_GAS, Q_MC], key: [K_GAS, K_MC] }))));
+  const q3 = { type: 'mc', text: '¿Unidad de la presión?', points: 1, options: ['Pa', 'J'] };
+  const r = mergeQuizzes(file, { questions: [Q_MC, q3, q3], key: [K_MC, { correct: 0 }, { correct: 0 }] });
+  assert.equal(r.added, 1);
+  assert.equal(r.skipped, 2); // la que ya estaba y la repetida en lo que se añade
+  assert.deepEqual(r.questions.map((q) => q.text), [Q_GAS.text, Q_MC.text, q3.text]);
+  // Misma pregunta con otra solución: es otra pregunta.
+  assert.equal(mergeQuizzes(file, { questions: [Q_MC], key: [{ correct: 1 }] }).added, 1);
+});
+
+test('questionKey: misma pregunta sin mirar mayúsculas, espacios ni puntuación', () => {
+  const a = { type: 'num', text: 'Calcula  la presión\n{P}', points: 1 };
+  assert.equal(questionKey(a), questionKey({ type: 'num', text: 'calcula la Presión {P}', points: 3 }));
+  assert.notEqual(questionKey(a), questionKey({ ...a, type: 'gap' }));
+  assert.notEqual(questionKey(a), questionKey({ ...a, text: 'Otra' }));
 });

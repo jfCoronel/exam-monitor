@@ -239,6 +239,83 @@ export const joinGaps = (text, gaps = []) => String(text).replace(/\[\[(\d+)\]\]
   const g = gaps[i];
   return !g ? m : g.formula != null ? `[[= ${g.formula}]]` : `[[${(g.answers || []).join('; ')}]]`;
 });
+// ---------- Exportar e importar (fichero JSON) ----------
+// Formato pensado para leerlo y retocarlo a mano: cada pregunta lleva su solución al lado y los huecos van
+// escritos como en el editor ([[agua; H2O]], [[= P*V/R]]). No lleva datos del examen ni de los alumnos.
+export const QUIZ_FILE_FORMAT = 'exam-monitor-quiz';
+
+/** { questions, key } (como se guardan) → objeto para el fichero. */
+export function quizToFile({ questions = [], key = [] }) {
+  return {
+    format: QUIZ_FILE_FORMAT,
+    version: 1,
+    questions: questions.map((q, i) => {
+      const k = key[i] || {};
+      const base = { type: q.type, text: q.text, points: q.points };
+      if (q.type === 'mc') return { ...base, options: q.options || [], correct: k.correct ?? null };
+      const vars = q.vars?.length ? { vars: q.vars } : {};
+      if (q.type === 'gap') return { ...base, text: joinGaps(q.text, k.gaps), ...vars, tol: k.tol ?? 1 };
+      return { ...base, ...(q.unit ? { unit: q.unit } : {}), ...vars, formula: k.formula ?? '', tol: k.tol ?? 1 };
+    }),
+  };
+}
+
+/**
+ * Objeto leído del fichero → { questions, key } con la forma del editor. Solo comprueba la forma: el contenido
+ * (fórmulas, variables, puntos…) lo comprueba el editor pregunta a pregunta, como si se hubieran escrito a mano.
+ * Lanza Error('bad_file') si no es un cuestionario de Exam Monitor.
+ */
+export function quizFromFile(obj) {
+  if (!obj || obj.format !== QUIZ_FILE_FORMAT || !Array.isArray(obj.questions)) throw new Error('bad_file');
+  const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const vars = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object').map((x) => (Array.isArray(x.list)
+    ? { name: str(x.name), list: x.list.filter((n) => typeof n === 'number') }
+    : { name: str(x.name), min: num(x.min), max: num(x.max), step: num(x.step) })) : []);
+  const questions = [], key = [];
+  for (const it of obj.questions) {
+    if (!it || !['num', 'mc', 'gap'].includes(it.type)) throw new Error('bad_file');
+    const base = { type: it.type, text: str(it.text), points: num(it.points, 1) };
+    if (it.type === 'mc') {
+      questions.push({ ...base, options: Array.isArray(it.options) ? it.options.map(str) : [] });
+      key.push({ correct: Number.isInteger(it.correct) ? it.correct : null });
+    } else if (it.type === 'gap') {
+      const { text, gaps } = splitGaps(base.text);
+      questions.push({ ...base, text, vars: vars(it.vars) });
+      key.push({ tol: num(it.tol, 1), gaps });
+    } else {
+      questions.push({ ...base, unit: str(it.unit), vars: vars(it.vars) });
+      key.push({ formula: str(it.formula), tol: num(it.tol, 1) });
+    }
+  }
+  return { questions, key };
+}
+
+/**
+ * Añade a un cuestionario (el de un fichero) las preguntas de otro, sin repetir las que ya tiene: misma pregunta y
+ * misma solución, tal como se escriben en el fichero. Devuelve { questions, key, added, skipped }.
+ */
+/**
+ * Clave para reconocer la misma pregunta al importar: tipo y enunciado, sin distinguir mayúsculas ni espacios
+ * (en los huecos, sin las soluciones). Otra puntuación o tolerancia sigue siendo la misma pregunta.
+ */
+export const questionKey = (q) => `${q.type}:${String(q.text ?? '').toLowerCase().replace(/\s+/g, ' ').trim()}`;
+
+export function mergeQuizzes(base, extra) {
+  const sig = (q, k) => JSON.stringify(quizToFile({ questions: [q], key: [k] }).questions[0]);
+  const seen = new Set(base.questions.map((q, i) => sig(q, base.key[i])));
+  const questions = [...base.questions], key = [...base.key];
+  let added = 0, skipped = 0;
+  extra.questions.forEach((q, i) => {
+    const s = sig(q, extra.key[i]);
+    if (seen.has(s)) { skipped++; return; }
+    seen.add(s);
+    questions.push(q); key.push(extra.key[i]);
+    added++;
+  });
+  return { questions, key, added, skipped };
+}
+
 /** Trozos del enunciado de huecos: texto y huecos, en orden ({ text } o { gap: índice }). */
 export function gapParts(text) {
   const parts = [];

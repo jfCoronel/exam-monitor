@@ -103,6 +103,13 @@
       <p id="done-away" hidden></p>
       <p class="grade-box" id="done-grade" hidden></p>
       <p class="muted" id="done-num" hidden></p>
+      <!-- Corrección del cuestionario (meta.showSolutions): solo con el examen finalizado -->
+      <div id="done-review-box" class="stack" hidden>
+        <p class="hint" id="done-review-wait" data-i18n="done.reviewWait"></p>
+        <div><button type="button" class="btn-primary" id="btn-review" data-i18n="done.reviewOpen" hidden></button></div>
+        <p class="error" id="done-review-error" role="alert" hidden></p>
+        <div id="done-review"></div>
+      </div>
       <button id="btn-leave" data-i18n="done.leave">Salir</button>
     </div>
   </main>

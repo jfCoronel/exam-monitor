@@ -324,11 +324,12 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
      * Guarda preguntas, clave, si se mezcla su orden y si el alumno ve su nota, todo junto. Las reglas
      * solo lo admiten con el examen en espera.
      */
-    setQuiz: (examId, { questions, key, shuffle, showGrade }) => update(ref(db, `exams/${examId}`), {
+    setQuiz: (examId, { questions, key, shuffle, showGrade, showSolutions }) => update(ref(db, `exams/${examId}`), {
       questions: questions.length ? questions.map(clean) : null,
       key: questions.length ? key.map(clean) : null,
       ...(shuffle === undefined ? {} : { 'meta/shuffle': !!shuffle }),
       ...(showGrade === undefined ? {} : { 'meta/showGrade': !!showGrade }),
+      ...(showSolutions === undefined ? {} : { 'meta/showSolutions': !!showSolutions }),
     }).catch((err) => { throw wrap(err); }),
 
     /**
@@ -344,13 +345,13 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
         tools: m.tools ? Object.values(m.tools) : [],
       });
       const quiz = await be.getQuiz(examId);
-      if (quiz.questions.length || m.shuffle || m.showGrade) {
-        await be.setQuiz(created.id, { ...quiz, shuffle: !!m.shuffle, showGrade: !!m.showGrade });
+      if (quiz.questions.length || m.shuffle || m.showGrade || m.showSolutions) {
+        await be.setQuiz(created.id, { ...quiz, shuffle: !!m.shuffle, showGrade: !!m.showGrade, showSolutions: !!m.showSolutions });
       }
       return created;
     },
 
-    /** Preguntas y clave (solo el profesor). */
+    /** Preguntas y clave: el profesor; el alumno, solo con el examen finalizado y meta.showSolutions. */
     async getQuiz(examId) {
       try {
         const [q, k] = await Promise.all([get(ref(db, `exams/${examId}/questions`)), get(ref(db, `exams/${examId}/key`))]);
@@ -386,6 +387,10 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
     watchQuestions: (examId, cb, onError) =>
       onValue(ref(db, `exams/${examId}/questions`), (s) => cb(normQuestions(s.val())), (err) => onError?.(wrap(err))),
 
+    /** Respuestas propias, una vez (para la corrección al finalizar). */
+    async getMyAnswers(examId) {
+      try { return normAnswers((await get(ref(db, `exams/${examId}/answers/${uidOrThrow()}`))).val()); } catch (err) { throw wrap(err); }
+    },
     watchMyAnswers: (examId, cb) =>
       onValue(ref(db, `exams/${examId}/answers/${uidOrThrow()}`), (s) => cb(normAnswers(s.val())), () => {}),
 

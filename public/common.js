@@ -64,6 +64,10 @@ export function googleFormUrl(raw) {
 /** La URL lleva alguna marca de datos del alumno. */
 export const hasStudentVars = (url) => /\{(nombre|name|num)\}|%7B(nombre|name|num)%7D/i.test(String(url));
 
+/** Número para mostrar con la coma o el punto del idioma, sin separador de miles. */
+export const fmtNum = (n) => (Number.isFinite(n)
+  ? n.toLocaleString(locale(), { maximumFractionDigits: 10, useGrouping: false }) : '—');
+
 /** Nota del cuestionario: { score: 7.5, total: 10 } -> "7,5 / 10" (con la coma o el punto del idioma). */
 export function fmtGrade({ score, total }) {
   const n = (x) => Number(x).toLocaleString(locale(), { maximumFractionDigits: 2, useGrouping: false });

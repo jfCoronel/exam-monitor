@@ -66,9 +66,9 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
 ```
 /codes/{code}                      { examId, ownerUid }        solo exámenes no finalizados
 /exams/{examId}/meta               { name, durationMin, mode, tools[], toleranceMs, alertText,
-                                     status, code, ownerUid, createdAt, startedAt?, endedAt?, shuffle?, showGrade? }
+                                     status, code, ownerUid, createdAt, startedAt?, endedAt?, shuffle?, showGrade?, showSolutions? }
 /exams/{examId}/questions/{i}      { type: num|mc|gap, text, points, unit?, vars?[], options?[] }
-/exams/{examId}/key/{i}            num { formula, tol } · mc { correct } · gap { tol, gaps[] }   solo el profesor
+/exams/{examId}/key/{i}            num { formula, tol } · mc { correct } · gap { tol, gaps[] }   profesor (alumno: ver showSolutions)
 /exams/{examId}/answers/{uid}/{i}  número (num, mc) | { hueco: texto } (gap)
 /exams/{examId}/quizSubmitted/{uid} ts                         entregó las preguntas (una sola vez)
 /exams/{examId}/grades/{uid}       { score, total }            nota que ve el alumno (la escribe el panel)
@@ -136,7 +136,7 @@ datos para corregir sin guardarlos. Con `meta.shuffle`, cada alumno ve las pregu
   `/quizSubmitted/{uid}` en una sola escritura (`submitQuiz()`); desde ahí las reglas rechazan sus respuestas, pero
   sigue en el examen, con las herramientas y supervisado. Antes de entregar se guarda lo pendiente. El panel lo
   muestra en la tarjeta y en la columna «Cuestionario entregado».
-- **Hojas de revisión** (`profesor/review.js`): en los resultados, «Revisión» en cada fila y «Hojas de revisión»
+- **Hojas de revisión** (`review.js`, compartida con el alumno): en los resultados, «Revisión» en cada fila y «Hojas de revisión»
   para todos. Cada pregunta como la vio el alumno (sus datos, el orden de sus opciones, en qué posición la vio), su
   respuesta, la correcta y los puntos; «Imprimir o guardar en PDF» (CSS de impresión, una hoja por página). Borrar un
   examen con preguntas ya empezado avisa de que se borran las respuestas.
@@ -145,8 +145,23 @@ datos para corregir sin guardarlos. Con `meta.shuffle`, cada alumno ve las pregu
   el alumno entrega el cuestionario o termina el examen, y guarda solo `{ score, total }` en `/grades/{uid}`. Las
   reglas: escribe el profesor, con la opción activa y el alumno ya entregado; lee cada alumno la suya. El alumno la
   ve bajo «Cuestionario entregado» y en la pantalla final. Si el panel no está abierto, se calcula al abrirlo.
+- **Exportar e importar preguntas** (diálogo «Cuestionario»): fichero JSON `{ format: 'exam-monitor-quiz', version: 1,
+  questions: [...] }` legible a mano, con la solución junto a cada pregunta y los huecos escritos como en el editor
+  (`quizToFile()` / `quizFromFile()` en quiz.js). Exporta lo que se podría guardar. No lleva `shuffle` ni `showGrade`.
+  Con la casilla de cada pregunta se eligen cuáles (ninguna marcada = todas). «Añadir a un fichero…» amplía uno existente
+  sin repetir preguntas (`mergeQuizzes()`) y lo descarga con el mismo nombre: una página no puede modificar un fichero
+  del disco en Safari ni Firefox. Al importar, una lista con casillas para elegir cuáles; las que ya están en el editor (mismo tipo y
+  enunciado, `questionKey()`) salen sin marcar y, si se marcan, se pide confirmación; se añaden al final, el editor
+  las comprueba y se guardan con «Guardar». **Los ficheros hacen de banco de preguntas** (uno por asignatura o bloque):
+  no hay banco dentro de la app. El enlace de descarga va dentro del editor: con un `<dialog>` modal, Safari no
+  descarga desde fuera de él.
+- **Corrección al alumno** (`meta.showSolutions`, casilla del diálogo «Cuestionario», desmarcada; solo en espera): con el
+  examen **finalizado**, las reglas dejan leer `/key` a los alumnos del examen; antes, nunca (ni tras entregar). En la
+  pantalla final, «Ver la corrección» monta su hoja de revisión con `reviewHtml({ …, forStudent: true })` (le habla de
+  tú). Para ejercicios de clase: si se repiten preguntas con otro grupo, las de opción múltiple y huecos de texto se
+  habrían filtrado.
 - «Duplicar examen» (panel, en cualquier estado): crea otro examen en espera con la misma configuración,
-  herramientas, preguntas, `shuffle` y `showGrade`, y otro código (`duplicateExam()`).
+  herramientas, preguntas, `shuffle`, `showGrade` y `showSolutions`, y otro código (`duplicateExam()`).
 
 ## Permisos de profesor
 

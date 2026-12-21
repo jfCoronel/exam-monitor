@@ -109,6 +109,7 @@ const QUIZ = {
   key: [{ formula: 'P*V/(0.287*293.15)', tol: 1 }, { correct: 0 }, { tol: 1, gaps: GAP.gaps }],
   shuffle: true,
   showGrade: true,
+  showSolutions: true,
 };
 await prof.setQuiz(exam.id, QUIZ);
 const q0 = await prof.getQuiz(exam.id);
@@ -121,7 +122,8 @@ const copy = await prof.duplicateExam(exam.id, 'Copia smoke');
 const copyQuiz = await prof.getQuiz(copy.id);
 let copyMeta = null;
 const stopCopy = prof.watchMeta(copy.id, (m) => { copyMeta = m; });
-ok(await waitFor(() => copyMeta?.showGrade === true && copyMeta.shuffle === true), 'duplicar copia también «mezclar» y «mostrar la nota»');
+ok(await waitFor(() => copyMeta?.showGrade === true && copyMeta.shuffle === true && copyMeta.showSolutions === true),
+  'duplicar copia también «mezclar», «mostrar la nota» y «mostrar la corrección»');
 stopCopy();
 ok(copy.code !== exam.code && copyQuiz.questions.length === 3 && copyQuiz.key[2].gaps.length === 2, 'duplicar copia configuración y preguntas con otro código');
 await prof.deleteExam({ id: copy.id, code: copy.code, status: 'waiting' });
@@ -233,6 +235,10 @@ ok(await rejects(intruso.finishExam(exam.id, exam.code)), 'otro profesor no pued
 await prof.finishExam(exam.id, exam.code);
 ok(await rejects(crowd[0].saveAnswer(exam.id, 0, 1)), 'con el examen finalizado no se puede responder');
 ok(await waitFor(() => alMeta?.status === 'finished'), 'el alumno recibe el fin del examen');
+// Corrección al finalizar (meta.showSolutions): el alumno lee la clave y se corrige con sus datos.
+const alQuiz = await al.getQuiz(exam.id);
+const alG = gradeStudent(alQuiz.questions, alQuiz.key, await al.getMyAnswers(exam.id), exam.id, alUid);
+ok(alQuiz.key.length === 3 && alG.score === 5, `finalizado, el alumno ve su corrección (${alG.score}/${alG.total})`);
 ok(await rejects(prof.setDuration(exam.id, 30)), 'con el examen finalizado no se cambia la duración');
 ok(await rejects(prof.setTools(exam.id, [PS])), 'ni las herramientas');
 ok(await rejects(al.sendEvent(exam.id, { clientId: id(), type: 'away_start' })), 'no registra eventos con el examen finalizado');

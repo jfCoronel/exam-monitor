@@ -1,12 +1,12 @@
 import { $, esc, fmtClock, fmtDur, fmtTime, fmtHM, eventTime, isInfraction, isNotable, eventText, reasonText, mountFooter,
-  GRACE_MS, examEndsAt, examClosesAt, studentLabel } from '../common.js';
+  GRACE_MS, examEndsAt, examClosesAt, studentLabel, fmtNum } from '../common.js';
 import { t, getLang, locale, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
 import { mountSignIn } from '../signin.js';
 import { mountToolsEditor } from './tools-editor.js';
-import { mountQuizEditor, fmtNum } from './quiz-editor.js';
+import { mountQuizEditor } from './quiz-editor.js';
 import { gradeStudent, roundSig } from '../quiz.js';
-import { reviewHtml } from './review.js';
+import { reviewHtml } from '../review.js';
 
 const be = createBackend();
 const examId = new URLSearchParams(location.search).get('exam');
@@ -245,11 +245,14 @@ $('#btn-duplicate').addEventListener('click', async () => {
 
 // Preguntas (solo en espera: una vez empezado, cambiarlas cambiaría lo que ya han visto los alumnos).
 const quizDialog = $('#quiz-dialog');
-const quizEditor = mountQuizEditor($('#quiz-editor'));
+// Al exportar: «cuestionario-termodinamica-parcial-1.json» (nombre del examen sin tildes ni signos).
+const fileSlug = (s) => String(s).normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase()
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+const quizEditor = mountQuizEditor($('#quiz-editor'), { fileName: () => `${t('quiz.fileName')}-${fileSlug(exam?.name || '')}` });
 $('#btn-quiz').addEventListener('click', async () => {
   $('#quiz-error').hidden = true;
   try { quiz = await be.getQuiz(examId); } catch { /* se edita lo que ya había */ }
-  quizEditor.setQuiz({ ...quiz, shuffle: !!exam.shuffle, showGrade: !!exam.showGrade });
+  quizEditor.setQuiz({ ...quiz, shuffle: !!exam.shuffle, showGrade: !!exam.showGrade, showSolutions: !!exam.showSolutions });
   quizDialog.showModal();
 });
 $('#quiz-cancel').addEventListener('click', () => quizDialog.close());
