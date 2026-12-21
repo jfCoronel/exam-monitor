@@ -235,10 +235,13 @@ si `document.activeElement` es un elemento o iframe ajeno, cuenta como salida co
 Las extensiones de panel lateral o ventana emergente (Claude, Gemini) ya se detectan como `blur`.
 
 **Elementos ajenos** (`checkForeign()`, en cada sondeo): todo hijo de `<html>` o `<body>` que no venga en el HTML es de
-una extensión (nuestro código solo cambia lo de dentro de `OWN_ROOTS`). Cada uno se registra una vez
+una extensión (nuestro código solo cambia lo de dentro de `OWN_ROOTS`: los hijos de `<body>` marcados con `data-own` en el HTML;
+no vale tomarlos al arrancar porque Sider mete `<chatgpt-sidebar>` antes de que se ejecute alumno.js). Cada uno se registra una vez
 (`foreign_element`, con `what` = `<etiqueta#id.clase>`, máx. 10 por carga) aunque el alumno no escriba en él, y el
 alumno ve un aviso breve. No cuentan scripts y estilos, ni gestores de contraseñas y traductores (`BENIGN`). En el
 panel: ámbar (no es incidencia), una línea en la tarjeta, filtro «Requieren atención» y columna «Elementos ajenos».
+En la sala de espera (`renderWaitExtensions()`) se le pide que desactive la extensión y recargue, sin registrar nada
+(las reglas solo aceptan eventos con el examen en marcha). Las de panel lateral no se ven hasta que se usan.
 No se ve lo que una extensión meta dentro de los iframes de las herramientas.
 
 El alumno ve en la barra su **tiempo fuera acumulado** («Fuera: 12 s»), también en el aviso al volver y en la

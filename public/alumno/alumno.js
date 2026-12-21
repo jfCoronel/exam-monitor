@@ -89,9 +89,26 @@ function render() {
     t('rules.tabMode'),
     exam.toleranceMs ? t('rules.awayTolerance', { dur: fmtDur(exam.toleranceMs) }) : t('rules.away'),
     t('rules.awayTotal'),
+    t('rules.extensions'),
   ];
   $('#wait-rules-list').innerHTML = rules.map((r) => `<li>${esc(r)}</li>`).join('');
+  renderWaitExtensions();
 }
+
+/**
+ * En la sala de espera (y antes de pulsar «Entrar»), si ya hay una extensión metida en la página, se le pide que la
+ * desactive y recargue. No se registra nada: las reglas solo aceptan eventos con el examen en marcha y entrado.
+ * Las de panel lateral no se ven hasta que se usan; por eso la norma lo dice también.
+ */
+function renderWaitExtensions() {
+  const list = $('#view-wait').hidden ? [] : [...new Set(foreignEls().map(describeEl))];
+  const box = $('#wait-ext');
+  box.hidden = !list.length;
+  const text = list.length ? t('wait.extensions', { count: list.length, list: list.join(' ') }) : '';
+  if ($('#wait-ext-text').textContent !== text) $('#wait-ext-text').textContent = text;
+}
+setInterval(renderWaitExtensions, 1000);
+$('#btn-ext-reload').addEventListener('click', () => location.reload());
 
 function renderDone() {
   $('#done-title').textContent = t(submittedAt ? 'done.submittedTitle' : 'done.title');
@@ -452,7 +469,9 @@ function syncTools() {
 // la página (content script, iframe o shadow DOM) y escribir ahí no hace perder el foco a la página.
 let pollTimer = null;
 let ownFrames = new WeakSet();                // iframes de las herramientas que hemos creado nosotros
-const OWN_ROOTS = [...document.body.children]; // lo que trae el HTML; las extensiones añaden fuera
+// Lo que trae el HTML va marcado con data-own; las extensiones añaden fuera. No vale tomar los hijos de <body> al
+// arrancar: algunas (Sider: <chatgpt-sidebar>) meten su elemento antes de que se ejecute este módulo.
+const OWN_ROOTS = [...document.body.querySelectorAll(':scope > [data-own]')];
 
 /** El foco está en un elemento o iframe que no es de la página del examen (una extensión). */
 function foreignFocus() {
@@ -480,9 +499,10 @@ function isForeignEl(el) {
   if (el.tagName === 'IFRAME' && el.src.includes('/__/auth/')) return false; // iframe de Firebase Auth
   return !BENIGN.test(`${el.tagName} ${el.id} ${foreignClass(el)} ${[...el.attributes].map((a) => a.name).join(' ')}`);
 }
+const foreignEls = () => [...document.documentElement.children, ...(document.body?.children || [])].filter(isForeignEl);
 function checkForeign() {
-  for (const el of [...document.documentElement.children, ...(document.body?.children || [])]) {
-    if (foreignSeen.size >= MAX_FOREIGN || !isForeignEl(el)) continue;
+  for (const el of foreignEls()) {
+    if (foreignSeen.size >= MAX_FOREIGN) break;
     const what = describeEl(el);
     if (foreignSeen.has(what)) continue;
     foreignSeen.add(what);

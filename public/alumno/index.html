@@ -22,16 +22,16 @@
   </script>
 </head>
 <body>
-  <div class="brand brand-float"><img src="../icons/icon.svg" alt=""> <span data-i18n="app.name">Exam Monitor</span></div>
-  <div class="lang-switch lang-float"></div>
+  <div data-own class="brand brand-float"><img src="../icons/icon.svg" alt=""> <span data-i18n="app.name">Exam Monitor</span></div>
+  <div data-own class="lang-switch lang-float"></div>
 
   <!-- 0. Cargando la sesión guardada -->
-  <main class="page" id="view-loading">
+  <main data-own class="page" id="view-loading">
     <p class="muted" data-i18n="common.loading">Cargando…</p>
   </main>
 
   <!-- 1. Unirse -->
-  <main class="page" id="view-join" hidden>
+  <main data-own class="page" id="view-join" hidden>
     <form class="sheet stack" id="join-form" novalidate>
       <h1 data-i18n="join.title">Unirse al examen</h1>
       <div>
@@ -49,7 +49,7 @@
   </main>
 
   <!-- 2. Sala de espera / examen empezado pero sin entrar -->
-  <main class="page" id="view-wait" hidden>
+  <main data-own class="page" id="view-wait" hidden>
     <div class="sheet stack">
       <p class="muted" id="wait-hello"></p>
       <h1 id="wait-exam-name"></h1>
@@ -59,6 +59,11 @@
       </div>
       <div id="wait-waiting">
         <p><span class="pill pen pulse" data-i18n="wait.waiting">Esperando a que el profesor empiece el examen</span></p>
+      </div>
+      <div class="ext-warning" id="wait-ext" role="alert" hidden>
+        <p id="wait-ext-text"></p>
+        <p class="small" data-i18n="wait.extensionsHow">En Chrome y Edge: icono del puzle de la barra → «Gestionar extensiones» y desactívala. Después, recarga esta página (no pierdes tu sitio en el examen).</p>
+        <button type="button" class="btn-quiet" id="btn-ext-reload" data-i18n="wait.extensionsReload">Ya la he desactivado: recargar</button>
       </div>
       <div id="wait-ready" hidden>
         <p><span class="pill ok" data-i18n="wait.started">El examen ha empezado</span></p>
@@ -77,7 +82,7 @@
   </main>
 
   <!-- 3. Examen en curso -->
-  <div id="view-exam" hidden>
+  <div data-own id="view-exam" hidden>
     <header class="exam-bar">
       <img class="bar-icon" src="../icons/icon.svg" data-i18n-attr="alt:app.name" alt="Exam Monitor">
       <nav class="tool-tabs" id="tool-tabs" data-i18n-attr="aria-label:exam.toolsNav"></nav>
@@ -96,7 +101,7 @@
   </div>
 
   <!-- 4. Fin -->
-  <main class="page" id="view-done" hidden>
+  <main data-own class="page" id="view-done" hidden>
     <div class="sheet stack">
       <h1 id="done-title"></h1>
       <p id="done-text"></p>
@@ -114,10 +119,10 @@
     </div>
   </main>
 
-  <footer class="site-footer"></footer>
+  <footer data-own class="site-footer"></footer>
 
   <!-- Aviso al volver tras salir -->
-  <div class="alert-overlay" id="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" hidden>
+  <div data-own class="alert-overlay" id="alert" role="alertdialog" aria-modal="true" aria-labelledby="alert-title" hidden>
     <div class="alert-box">
       <h2 id="alert-title"></h2>
       <div id="alert-body"></div>
@@ -126,7 +131,7 @@
   </div>
 
   <!-- Confirmación para terminar el examen -->
-  <div class="alert-overlay warn" id="submit-dialog" role="alertdialog" aria-modal="true" aria-labelledby="submit-title" hidden>
+  <div data-own class="alert-overlay warn" id="submit-dialog" role="alertdialog" aria-modal="true" aria-labelledby="submit-title" hidden>
     <div class="alert-box">
       <h2 id="submit-title" data-i18n="submit.title">¿Has terminado el examen?</h2>
       <p data-i18n="submit.text"></p>
@@ -139,7 +144,7 @@
   </div>
 
   <!-- Aviso breve: fuera menos de la tolerancia -->
-  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <div data-own class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script type="module" src="alumno.js"></script>
 </body>

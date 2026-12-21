@@ -196,6 +196,8 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
 - [x] Avisar en el panel (ámbar) si aparecen en la página del examen elementos que no son nuestros, aunque el
       alumno no llegue a escribir en ellos (v0.8.7): se revisan en cada sondeo los hijos de `<html>` y `<body>`;
       sin gestores de contraseñas ni traductores. El alumno ve un aviso. Probado con Playwright y Chrome.
+      Con Sider real (21/12/2026): mete `<chatgpt-sidebar>` antes de que arranque la página; nuestros elementos
+      van marcados con `data-own` (v0.8.8). En la sala de espera se le pide que la desactive antes de entrar.
 - [ ] fProperties y pSolver avisan por `postMessage` a la página del examen si una extensión les mete
       elementos (desde fuera no se ve dentro de sus iframes). Solo cubre extensiones que actúan dentro del iframe
       y no en la página principal; en otras webs no se puede (lo cubriría la extensión de navegador). Aplazado.
