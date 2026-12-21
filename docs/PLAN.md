@@ -11,11 +11,11 @@ prueba piloto real.
 
 ## Estado actual y siguiente paso
 
-*Actualizado el 02/10/2026.* Fases 0, 1 y 2 hechas y publicadas en https://exam-monitor.jfcoronel.org
-(primera prueba real el 29/09/2026). Fase 3 en curso (v0.5.0).
+*Actualizado el 21/12/2026.* Fases 0, 1 y 2 hechas y publicadas en https://exam-monitor.jfcoronel.org
+(primera prueba real el 29/09/2026). Fase 3 casi terminada (v0.8.5) y cuestionario propio publicado (v0.8.x).
 
-1. **Siguiente:** el resto de la fase 3 (herramienta que no carga, recarga durante el examen).
-2. Después, la verificación en Firefox y Safari (fase 4).
+1. **Siguiente:** la verificación en Firefox y Safari (fase 4): que usar una web incrustada no cuente como salida.
+2. Del cuestionario: exportar e importar preguntas en JSON y, después, el banco de preguntas.
 
 Notas para retomar en otro equipo:
 - Hace falta Node ≥ 22 y Java ≥ 11 en el `PATH` y luego `npm ci`. Con Homebrew:
@@ -202,8 +202,9 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       «¿Has olvidado la contraseña?» (v0.6.0). Hay que activar el método en la consola de Firebase.
 - [x] Herramientas favoritas en crear examen: fProperties y pSolver de partida, ☆ para guardar otras,
       guardadas en la cuenta del profesor (v0.6.0).
-- [ ] Personalizar en la consola de Firebase el remitente y las plantillas de los correos de
-      verificación y de contraseña (hoy salen de noreply@exam-monitor-jfc.firebaseapp.com).
+- [x] Remitente de los correos de verificación y de contraseña: noreply@jfcoronel.org (dominio personalizado en
+      Firebase, registros SPF, DKIM y DMARC en Cloudflare). Comprobado el 21/12/2026 en Outlook de la US: llega a
+      la bandeja de entrada. Falta comprobarlo en Gmail.
 - [x] **Iframe bloqueado** (v0.7.0): botón «Probar» en crear examen, que abre la web en un iframe como
       la verá el alumno; y aviso al alumno con «Reintentar» si una herramienta no carga en 20 s. Un
       iframe bloqueado por `X-Frame-Options`/`frame-ancestors` no se puede detectar desde la página
@@ -216,8 +217,11 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       test con Google Forms (orden aleatorio, enlace rellenado previamente) cruzables con el panel (v0.7.5). Conversión automática del enlace, ayuda, formulario sin sesión de Google y sin ventanas emergentes (v0.7.6). Guía «Exámenes con Google Forms» en public/ayuda/, enlazada desde el editor de herramientas e imprimible como PDF (v0.7.7).
 - [x] Preparar el examen antes: en espera se edita toda la configuración («Editar examen») y la lista muestra el
       estado de cada examen, con los que están en espera arriba (v0.7.8).
-- [ ] Recarga durante el examen: volver directamente a la vista de examen (hoy hay que pulsar
-      "Entrar" otra vez y hay un hueco sin supervisión).
+- [x] Recarga durante el examen: vuelve directamente a la vista de examen, supervisado desde que carga la página
+      (`enteredKey` en alumno.js); registra `exam_enter` y pide volver a pantalla completa con un diálogo (v0.8.5).
+      Probado con Playwright y Chrome contra los emuladores.
+- [x] Tras publicar, Safari reutilizaba hasta 10 min los JS y CSS viejos (GitHub Pages manda `max-age=600`):
+      el service worker pide con `cache: 'no-cache'` y se registra en todas las páginas (v0.8.4).
 - [ ] Alumno que se une dos veces (otro navegador, almacenamiento borrado): avisar en el panel de
       nombres duplicados.
 - [ ] Panel: actualizaciones por nodo en lugar de re-renderizar cada segundo (accesibilidad,
@@ -252,12 +256,14 @@ revisión por alumno (imprimir o PDF). Idea del autor: usarlo también como prue
 bloque de una asignatura.
 
 Siguientes pasos al retomar:
-- [ ] Recoger lo que haya visto el autor al probar la v0.8.0.
+- [x] Recoger lo que haya visto el autor al probar la v0.8.0: «Webs» y «Cuestionario» como nombres, ejemplos bajo
+  el enunciado, vista previa de huecos sin soluciones (v0.8.1).
 - [ ] Banco de preguntas del profesor («Mis preguntas»): guardar una pregunta o todas las de un examen, y añadirlas
   a otro. Acordar antes el diseño (¿por asignatura o bloque?, ¿etiquetas?).
 - [ ] Exportar e importar preguntas en un fichero JSON para compartirlas con otros profesores (después, compartir
   directamente entre cuentas).
-- [ ] Decidir si, como ejercicio de clase, el alumno puede ver su nota y las soluciones al terminar (opción por examen).
+- [x] El alumno puede ver su nota al entregar (opción por examen, la calcula el panel: v0.8.2).
+- [ ] Ver también las soluciones, como ejercicio de clase: solo con el examen finalizado, para que no se filtren.
 - [ ] Más adelante: informe PDF del examen completo (punto 11) y varios supervisores (punto 12).
 
 ## Después de la v1.0

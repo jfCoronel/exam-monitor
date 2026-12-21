@@ -155,6 +155,9 @@ datos para corregir sin guardarlos. Con `meta.shuffle`, cada alumno ve las pregu
   no sirve hasta abrir el enlace de verificación (si no, cualquiera podría registrarse con el correo
   de un profesor autorizado). `be.isTeacher()` hace la misma comprobación en el cliente;
   `be.refreshUser()` relee la cuenta tras verificar (onAuthStateChanged no lo avisa) y pide un token nuevo.
+- Los correos de Firebase Auth (verificación y contraseña) salen de **noreply@jfcoronel.org**: dominio personalizado
+  en Firebase y, en Cloudflare (solo DNS), TXT `firebase=…`, SPF `include:_spf.firebasemail.com`, CNAME
+  `firebase1`/`firebase2._domainkey` y `_dmarc` con `p=none`. Llegan a la bandeja de entrada en Outlook de la US.
 - Con «una cuenta por correo» (opción por defecto de Firebase), quien entró con Google y luego intenta
   crear una cuenta de contraseña con el mismo correo recibe `email_in_use`.
 - Crear exámenes exige estar en `/allowedTeachers` o en `/admins` (reglas de `codes`, `meta` y
@@ -193,6 +196,9 @@ panel.js): tiempo en el examen (de `exam_enter` a la entrega o al cierre), tiemp
 - `page_leave`: en `pagehide`, `sendBeacon` a la API REST de RTDB (`POST …/events/{uid}.json?auth=<idToken>`).
   El token se guarda en caché porque `sendBeacon` no puede esperar a `getIdToken()`.
 - El alumno guarda en localStorage los eventos sin confirmar y los reenvía al recargar.
+- **Recarga durante el examen**: al pulsar «Entrar» se guarda `enteredKey` en localStorage. Si recarga (o cierra y
+  vuelve), la página va directa a la vista del examen y supervisa desde que carga; registra otro `exam_enter` (el
+  `page_leave` ya quedó) y un diálogo ámbar «Has vuelto al examen» pide la pantalla completa (necesita su clic).
 
 ## Cómo funciona la detección (public/alumno/alumno.js)
 

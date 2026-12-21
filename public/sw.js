@@ -4,7 +4,7 @@
 // archivos de antes de publicar (Safari, incluso al recargar), mezclando HTML y JS de versiones distintas.
 // Con cache: 'no-cache' siempre pregunta al servidor; si el archivo no ha cambiado, responde 304 sin reenviarlo.
 // Rutas relativas a este fichero, para funcionar igual en un dominio propio o en un subdirectorio.
-const CACHE = 'exam-monitor-v0.8.4'; // cambia con cada versión (public/version.js)
+const CACHE = 'exam-monitor-v0.8.5'; // cambia con cada versión (public/version.js)
 const SHELL = [
   './alumno/', './alumno/alumno.js', './alumno/alumno.css',
   './common.js', './quiz.js', './alumno/quiz-view.js', './version.js', './backend.js', './firebase-config.js', './styles.css', './manifest.webmanifest',

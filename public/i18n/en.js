@@ -64,6 +64,8 @@ export default {
 
   'alert.title': 'You left the exam',
   'alert.fsTitle': 'You left full screen',
+  'alert.resumedTitle': 'You are back in the exam',
+  'alert.resumedText': 'You reloaded or closed the exam page. This has been recorded and your teacher can see it. Your quiz answers are kept; anything unsaved in the websites may be lost.',
   'alert.fsText': 'This has been recorded and your teacher can see it.',
   'alert.fsAlso': 'You also left full screen.',
   'alert.noInfraction': 'That’s under the tolerance ({tol}): it doesn’t count as an incident.',

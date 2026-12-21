@@ -16,7 +16,8 @@ let exam = null;
 let stopMeta = null;
 let presence = null;
 let clockOffset = 0;      // hora del servidor - Date.now()
-let entered = false;      // el alumno ha pulsado "Entrar al examen" en esta carga de página
+let entered = false;      // el alumno está dentro del examen (pulsó «Entrar»; sobrevive a recargas, ver enteredKey)
+let resuming = false;     // ha recargado estando dentro: al volver a la vista del examen se le avisa
 let submittedAt = null;   // hora a la que el alumno terminó su examen (no se puede deshacer)
 let away = null;          // { since, reason } mientras está fuera
 let queue = [];           // eventos pendientes de confirmar por el servidor (sobreviven a recargas)
@@ -32,6 +33,8 @@ const QUIZ_KEY = '__preguntas'; // clave de la pestaña de preguntas (las de her
 function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
 const queueKey = () => `examMonitor.cola.${session?.examId}`;
 const submitKey = () => `examMonitor.entregado.${session?.examId}`;
+// Pulsó «Entrar al examen»: si recarga, vuelve directamente al examen y la supervisión sigue desde que carga la página.
+const enteredKey = () => `examMonitor.dentro.${session?.examId}`;
 const saveQueue = () => { if (session) localStorage.setItem(queueKey(), JSON.stringify(queue)); };
 const serverNow = () => Date.now() + clockOffset;
 /** Se agotaron el tiempo y la cortesía: el examen está cerrado para este alumno aunque nadie lo haya finalizado. */
@@ -63,7 +66,11 @@ function render() {
   quizView?.setLocked(!examOpen());
   if (!session || !exam) return show(session ? 'loading' : 'join');
   if (submittedAt || exam.status === 'finished' || timeOver()) { stopMonitoring(); renderDone(); return show('done'); }
-  if (exam.status === 'active' && entered) { renderExamBar(); startMonitoring(); return show('exam'); }
+  if (exam.status === 'active' && entered) {
+    renderExamBar(); startMonitoring(); show('exam');
+    if (resuming) resumeExam();
+    return;
+  }
 
   show('wait');
   $('#wait-hello').textContent = t('wait.hello', { name: session.name });
@@ -217,9 +224,9 @@ function deliver(ev) {
 function resetSession() {
   stopSession();
   stopMonitoring();
-  if (session) { localStorage.removeItem(queueKey()); localStorage.removeItem(submitKey()); }
+  if (session) { localStorage.removeItem(queueKey()); localStorage.removeItem(submitKey()); localStorage.removeItem(enteredKey()); }
   localStorage.removeItem(SESSION_KEY);
-  session = null; exam = null; entered = false; submittedAt = null;
+  session = null; exam = null; entered = false; resuming = false; submittedAt = null;
   render();
 }
 
@@ -227,11 +234,24 @@ function resetSession() {
 $('#btn-enter').addEventListener('click', async () => {
   await goFullscreen();
   entered = true;
+  localStorage.setItem(enteredKey(), '1');
   sendEvent('exam_enter');
   syncTools();
   render();
   startMonitoring();
 });
+
+/**
+ * Ha recargado (o cerrado y vuelto a abrir) la página estando dentro: ya está supervisado desde que cargó.
+ * 'exam_enter' le dice al panel que ha vuelto (el 'page_leave' de la recarga ya quedó registrado). La pantalla
+ * completa necesita un clic del alumno: se le pide en el diálogo.
+ */
+function resumeExam() {
+  resuming = false;
+  sendEvent('exam_enter');
+  notice = { ...notice, resumed: true };
+  renderNotice();
+}
 
 async function goFullscreen() {
   try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); }
@@ -469,8 +489,8 @@ const fsSupported = () => !!document.documentElement.requestFullscreen;
 
 function renderNotice() {
   if (!notice) { $('#alert').hidden = true; return; }
-  const { awayMs, infraction, fsExit } = notice;
-  if (!infraction && !fsExit) { // fuera menos de la tolerancia
+  const { awayMs, infraction, fsExit, resumed } = notice;
+  if (!infraction && !fsExit && !resumed) { // fuera menos de la tolerancia
     notice = null;
     $('#alert').hidden = true;
     showToast(t('alert.short', { dur: fmtDur(awayMs), tol: fmtDur(exam.toleranceMs), total: fmtDur(awayTotalMs()) }));
@@ -482,10 +502,11 @@ function renderNotice() {
   if (awayMs != null) lines.push(`<p><strong>${esc(t('alert.total', { dur: fmtDur(awayTotalMs()) }))}</strong></p>`);
   if (infraction) lines.push(`<p>${esc(exam.alertText)}</p>`);
   else if (awayMs != null) lines.push(`<p>${esc(t('alert.noInfraction', { tol: fmtDur(exam.toleranceMs) }))}</p>`);
+  if (resumed) lines.push(`<p>${esc(t('alert.resumedText'))}</p>`);
   if (fsExit) lines.push(`<p>${esc(t(infraction ? 'alert.fsAlso' : 'alert.fsText'))}</p>`);
   lines.push(`<p>${esc(t('alert.canContinue'))}</p>`);
   $('#alert').className = `alert-overlay ${infraction ? 'bad' : 'warn'}`;
-  $('#alert-title').textContent = t(infraction ? 'alert.title' : 'alert.fsTitle');
+  $('#alert-title').textContent = t(infraction ? 'alert.title' : resumed ? 'alert.resumedTitle' : 'alert.fsTitle');
   $('#alert-body').innerHTML = lines.join('');
   $('#btn-alert-ok').textContent = t(needsFullscreen() ? 'alert.continueFs' : 'alert.continue');
   const wasHidden = $('#alert').hidden;
@@ -599,5 +620,6 @@ function syncToolsEmptyText() {
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   }
   submittedAt = Number(localStorage.getItem(submitKey())) || await be.getMySubmission(session.examId);
+  if (!submittedAt && localStorage.getItem(enteredKey())) { entered = true; resuming = true; }
   startSession();
 })();

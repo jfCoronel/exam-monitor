@@ -64,6 +64,8 @@ export default {
 
   'alert.title': 'Has salido del examen',
   'alert.fsTitle': 'Has salido de pantalla completa',
+  'alert.resumedTitle': 'Has vuelto al examen',
+  'alert.resumedText': 'Has recargado o cerrado la página del examen. Queda registrado y el profesor lo ve. Tus respuestas del cuestionario se conservan; lo que tuvieras sin guardar en las webs, quizá no.',
   'alert.fsText': 'Queda registrado y el profesor lo ve.',
   'alert.fsAlso': 'También has salido de pantalla completa.',
   'alert.noInfraction': 'Es menos de la tolerancia ({tol}): no cuenta como incidencia.',
