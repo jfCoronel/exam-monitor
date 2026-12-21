@@ -228,13 +228,13 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
 
     // ---------- Profesor ----------
     /** Crea el examen con un código libre. Las reglas rechazan la escritura entera si el código está en uso. */
-    async createExam({ name, durationMin, tools = [], toleranceMs, alertText }) {
+    async createExam({ name, durationMin, tools = [], toleranceMs, alertText, blockExtensions = true }) {
       const owner = uidOrThrow();
       const examId = push(ref(db, 'exams')).key;
       for (let attempt = 0; attempt < 8; attempt++) {
         const code = randomCode();
         const meta = clean({
-          name, durationMin, mode: 'pestana', toleranceMs, alertText, code,
+          name, durationMin, mode: 'pestana', toleranceMs, alertText, code, blockExtensions: !!blockExtensions,
           status: 'waiting', ownerUid: owner, createdAt: serverTimestamp(),
           tools: tools.length ? tools : undefined,
         });
@@ -299,6 +299,9 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
       const pres = (s) => h.presence?.(s.key, !!s.val()?.online);
       stops.push(onChildAdded(ref(db, `${base}/presence`), pres, fail));
       stops.push(onChildChanged(ref(db, `${base}/presence`), pres, fail));
+      // Extensiones detectadas antes de entrar ({ uid: '<a> <b>' }) y a quién se le deja entrar con ellas ({ uid: true }).
+      stops.push(onValue(ref(db, `${base}/extensions`), (s) => h.extensions?.(s.val() || {}), fail));
+      stops.push(onValue(ref(db, `${base}/extAllowed`), (s) => h.extAllowed?.(s.val() || {}), fail));
       return () => stops.forEach((stop) => stop());
     },
 
@@ -313,8 +316,8 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
      * Cambia la configuración de un examen que aún no ha empezado (las reglas solo lo admiten en espera).
      * El nombre de la lista del profesor se actualiza aparte y sin bloquear: la lista lee el del examen.
      */
-    async editExam(examId, { name, durationMin, toleranceMs, alertText }) {
-      await update(ref(db, `exams/${examId}/meta`), { name, durationMin, toleranceMs, alertText })
+    async editExam(examId, { name, durationMin, toleranceMs, alertText, blockExtensions }) {
+      await update(ref(db, `exams/${examId}/meta`), clean({ name, durationMin, toleranceMs, alertText, blockExtensions }))
         .catch((err) => { throw wrap(err); });
       update(ref(db, `teachers/${uidOrThrow()}/exams/${examId}`), { name }).catch(() => {});
     },
@@ -342,7 +345,7 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
       if (!m) throw new BackendError('network');
       const created = await be.createExam({
         name, durationMin: m.durationMin, toleranceMs: m.toleranceMs, alertText: m.alertText,
-        tools: m.tools ? Object.values(m.tools) : [],
+        tools: m.tools ? Object.values(m.tools) : [], blockExtensions: m.blockExtensions === true,
       });
       const quiz = await be.getQuiz(examId);
       if (quiz.questions.length || m.shuffle || m.showGrade || m.showSolutions) {
@@ -477,6 +480,18 @@ export function createBackend({ emulator = shouldUseEmulator(), name } = {}) {
       onValue(ref(db, `exams/${examId}/meta`), (s) => cb(normMeta(examId, s.val())), (err) => onError?.(wrap(err))),
 
     /** Escribe un evento. La promesa se resuelve cuando el servidor lo confirma (puede tardar si no hay red). */
+    // ---------- Extensiones en la página antes de entrar (meta.blockExtensions) ----------
+    /** El alumno dice qué extensiones tiene metidas en la página ('<a> <b>'), o null si ya no hay ninguna. */
+    reportExtensions: (examId, what) =>
+      set(ref(db, `exams/${examId}/extensions/${uidOrThrow()}`), what ? String(what).slice(0, 300) : null)
+        .catch((err) => { throw wrap(err); }),
+    /** El alumno: si el profesor le deja entrar con extensiones, en vivo. */
+    watchExtAllowed: (examId, cb) =>
+      onValue(ref(db, `exams/${examId}/extAllowed/${uidOrThrow()}`), (s) => cb(s.val() === true), () => {}),
+    /** El profesor deja entrar a un alumno aunque tenga extensiones. */
+    allowExtensions: (examId, studentUid) => set(ref(db, `exams/${examId}/extAllowed/${studentUid}`), true)
+      .catch((err) => { throw wrap(err); }),
+
     sendEvent(examId, { clientId, ...ev }) {
       return set(ref(db, `exams/${examId}/events/${uidOrThrow()}/${clientId}`), { ...clean(ev), ts: serverTimestamp() })
         .catch((err) => { throw wrap(err); });

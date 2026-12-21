@@ -198,6 +198,7 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       sin gestores de contraseñas ni traductores. El alumno ve un aviso. Probado con Playwright y Chrome.
       Con Sider real (21/12/2026): mete `<chatgpt-sidebar>` antes de que arranque la página; nuestros elementos
       van marcados con `data-own` (v0.8.8). En la sala de espera se le pide que la desactive antes de entrar.
+      Opción por examen (por defecto, sí) para no dejar entrar con ella; el profesor puede «Dejar entrar» (v0.8.9).
 - [ ] fProperties y pSolver avisan por `postMessage` a la página del examen si una extensión les mete
       elementos (desde fuera no se ve dentro de sus iframes). Solo cubre extensiones que actúan dentro del iframe
       y no en la página principal; en otras webs no se puede (lo cubriría la extensión de navegador). Aplazado.
@@ -229,8 +230,11 @@ CSV) funciona en la URL de Pages con dos navegadores reales.
       el 21/12/2026: Safari muestra la 0.8.5 con un Cmd+R normal.
 - [x] Alumno que se une dos veces (otro navegador, almacenamiento borrado): el panel avisa de los nombres
       repetidos (sin mayúsculas, tildes ni espacios de más) en un recuadro ámbar y en cada tarjeta (v0.8.7).
-- [ ] Panel: actualizaciones por nodo en lugar de re-renderizar cada segundo (accesibilidad,
-      pendiente nº 7).
+- [x] Panel: actualizaciones por nodo en lugar de re-renderizar cada segundo (accesibilidad, pendiente nº 7):
+      cada nodo se toca solo si cambia y las tarjetas son elementos fijos por alumno (`syncCards()`, v0.8.9).
+- [x] Navegador automatizado (`navigator.webdriver`: Playwright, Selenium, agentes que lo manejan): se trata como una
+      extensión (aviso, bloqueo de la entrada y «Dejar entrar»), v0.8.9. No lo ve si el agente se conecta a un Chrome
+      normal abierto con depuración remota.
 
 ### Fase 4 — Verificación en navegadores y piloto
 

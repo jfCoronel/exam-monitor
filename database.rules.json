@@ -170,6 +170,9 @@
           "showSolutions": {
             ".validate": "newData.isBoolean() && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
           },
+          "blockExtensions": {
+            ".validate": "newData.isBoolean() && (!data.exists() || data.val() === newData.val() || data.parent().child('status').val() === 'waiting')"
+          },
           "$other": {
             ".validate": false
           }
@@ -376,6 +379,19 @@
             "$other": {
               ".validate": false
             }
+          }
+        },
+        "extensions": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('exams/' + $examId + '/students/' + $uid).exists() && root.child('exams/' + $examId + '/meta/status').val() !== 'finished' && !root.child('exams/' + $examId + '/submitted/' + $uid).exists()",
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+          }
+        },
+        "extAllowed": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && root.child('exams/' + $examId + '/meta/ownerUid').val() === auth.uid && root.child('exams/' + $examId + '/meta/status').val() !== 'finished' && root.child('exams/' + $examId + '/students/' + $uid).exists()",
+            ".validate": "newData.val() === true"
           }
         }
       }

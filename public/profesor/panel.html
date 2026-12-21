@@ -133,6 +133,10 @@
         <p class="muted small" id="feed-empty" data-i18n="panel.feedEmpty">Sin incidencias por ahora.</p>
       </div>
       <div id="side-student" hidden>
+        <div class="ext-warning" id="s-ext" hidden>
+          <p id="s-ext-text"></p>
+          <button type="button" class="btn-primary small" id="btn-allow-ext" data-i18n="panel.extAllow">Dejar entrar</button>
+        </div>
         <div class="row spread"><p class="small muted" id="s-summary"></p><button class="btn-quiet" id="s-close" data-i18n="panel.backToFeed">Ver últimas incidencias</button></div>
         <ol class="log" id="s-log"></ol>
       </div>
@@ -174,6 +178,10 @@
       <div>
         <label for="e-alert" data-i18n="create.alertText">Mensaje que ve el alumno al volver</label>
         <textarea id="e-alert" maxlength="300"></textarea>
+      </div>
+      <div>
+        <label class="check"><input type="checkbox" id="e-block-ext"> <span data-i18n="panel.blockExt">No dejar entrar con extensiones del navegador metidas en la página</span></label>
+        <p class="hint small" data-i18n="panel.blockExtHint">Si se detecta una (chats de IA como Sider o Monica), el alumno no puede entrar hasta que la desactive o le dejes tú desde su tarjeta. Las de panel lateral no se ven hasta que se usan: cuentan como salida.</p>
       </div>
       <p class="error" id="edit-error" role="alert" hidden></p>
       <div class="row">

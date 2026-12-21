@@ -144,7 +144,7 @@ legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
 .q-pick .row { gap: 8px; }
 .ext-warning { padding: 12px 14px; border: 1px solid var(--warn); border-radius: var(--r-md); background: var(--warn-soft); color: var(--warn); }
 .ext-warning p { margin: 0 0 8px; }
-.ext-warning #wait-ext-text { font-weight: 700; }
+.ext-warning > p:first-child { font-weight: 700; }
 .q-pick-dup { margin-left: 6px; padding: 0 6px; border-radius: 4px; background: var(--warn-soft); color: var(--warn); font-size: .85em; white-space: nowrap; }
 .q-pick-ask { margin: 0 0 8px; color: var(--warn); font-weight: 600; }
 .q-sel-l { margin: 0; display: inline-flex; }

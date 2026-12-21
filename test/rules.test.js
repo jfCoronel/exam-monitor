@@ -498,3 +498,52 @@ test('sin «mostrar la nota», no hay nota para el alumno', async (t) => {
     await assertFails(anon('al1').ref(`exams/${EXAM}/key`).get());
   });
 });
+
+test('extensiones antes de entrar (meta.blockExtensions)', async (t) => {
+  await reset();
+  await createExam(google('prof'), { m: { blockExtensions: true } });
+  await join('al1'); await join('al2');
+  const ext = (db, uid) => db.ref(`exams/${EXAM}/extensions/${uid}`);
+  const allow = (db, uid) => db.ref(`exams/${EXAM}/extAllowed/${uid}`);
+  await t.test('en espera, el profesor activa o desactiva el bloqueo', async () => {
+    await assertSucceeds(google('prof').ref(`exams/${EXAM}/meta/blockExtensions`).set(false));
+    await assertSucceeds(google('prof').ref(`exams/${EXAM}/meta/blockExtensions`).set(true));
+    await assertFails(google('prof').ref(`exams/${EXAM}/meta/blockExtensions`).set('sí'));
+    await assertFails(anon('al1').ref(`exams/${EXAM}/meta/blockExtensions`).set(false));
+  });
+  await t.test('el alumno cuenta sus extensiones y las borra', async () => {
+    await assertSucceeds(ext(anon('al1'), 'al1').set('<chatgpt-sidebar>'));
+    await assertSucceeds(ext(anon('al1'), 'al1').remove());
+    await assertSucceeds(ext(anon('al1'), 'al1').set('<chatgpt-sidebar>'));
+  });
+  await t.test('no las de otro, ni vacías ni larguísimas', async () => {
+    await assertFails(ext(anon('al1'), 'al2').set('<x>'));
+    await assertFails(ext(anon('al2'), 'al2').set(''));
+    await assertFails(ext(anon('al2'), 'al2').set('x'.repeat(301)));
+    await assertFails(ext(anon('intruso'), 'intruso').set('<x>'));
+  });
+  await t.test('el profesor las lee; el alumno no se deja entrar a sí mismo', async () => {
+    await assertSucceeds(google('prof').ref(`exams/${EXAM}/extensions`).get());
+    await assertFails(allow(anon('al1'), 'al1').set(true));
+  });
+  await t.test('el profesor deja entrar a un alumno unido; otro profesor no', async () => {
+    await assertFails(allow(google('otro'), 'al1').set(true));
+    await assertFails(allow(google('prof'), 'nadie').set(true));
+    await assertFails(allow(google('prof'), 'al1').set('sí'));
+    await assertSucceeds(allow(google('prof'), 'al1').set(true));
+  });
+  await t.test('cada alumno lee solo si le dejan entrar a él', async () => {
+    await assertSucceeds(allow(anon('al1'), 'al1').get());
+    await assertFails(allow(anon('al1'), 'al2').get());
+  });
+  await t.test('empezado, el bloqueo ya no cambia', async () => {
+    await assertSucceeds(setStatus(google('prof'), 'active', { startedAt: TS }));
+    await assertFails(google('prof').ref(`exams/${EXAM}/meta/blockExtensions`).set(false));
+    await assertSucceeds(allow(google('prof'), 'al2').set(true)); // con el examen en marcha, sí deja entrar
+  });
+  await t.test('finalizado, ni el alumno ni el profesor las cambian', async () => {
+    await assertSucceeds(setStatus(google('prof'), 'finished', { endedAt: TS }));
+    await assertFails(ext(anon('al2'), 'al2').set('<x>'));
+    await assertFails(allow(google('prof'), 'al2').remove());
+  });
+});

@@ -58,8 +58,11 @@ prof.watchExam(exam.id, {
   student: (s) => seen.students.set(s.id, s),
   presence: (sid, on) => seen.online.set(sid, on),
   event: (e) => seen.events.push(e),
+  extensions: (m) => { seen.ext = m; },
+  extAllowed: (m) => { seen.allowed = m; },
 });
 ok(await waitFor(() => seen.meta?.status === 'waiting'), 'el panel recibe el examen en espera');
+ok(seen.meta.blockExtensions === true, 'un examen nuevo no deja entrar con extensiones (por defecto)');
 ok((await prof.listMyExams()).find((e) => e.id === exam.id)?.status === 'waiting', 'la lista del profesor lo muestra en espera');
 await prof.editExam(exam.id, { name: 'Termodinámica (editado)', durationMin: 80, toleranceMs: 5000, alertText: 'Editado.' });
 ok(await waitFor(() => seen.meta?.name === 'Termodinámica (editado)' && seen.meta.toleranceMs === 5000 && seen.meta.durationMin === 80),
@@ -76,6 +79,17 @@ const joined = await al.joinExam(exam.code, 'Ana López');
 ok(joined.examId === exam.id, 'el alumno se une');
 ok(joined.num === 1, `el primero en unirse recibe el número 1 (recibió ${joined.num})`);
 const alUid = al.currentUser().uid;
+
+// Extensión en la sala de espera: el alumno la cuenta, el panel la ve y el profesor le deja entrar.
+let alAllowed = null;
+const stopAllowed = al.watchExtAllowed(exam.id, (v) => { alAllowed = v; });
+await al.reportExtensions(exam.id, '<chatgpt-sidebar>');
+ok(await waitFor(() => seen.ext?.[alUid] === '<chatgpt-sidebar>'), 'el panel ve la extensión del alumno en la sala de espera');
+await prof.allowExtensions(exam.id, alUid);
+ok(await waitFor(() => alAllowed === true && seen.allowed?.[alUid] === true), '«Dejar entrar»: el alumno y el panel lo reciben');
+await al.reportExtensions(exam.id, null);
+ok(await waitFor(() => !seen.ext?.[alUid]), 'al desactivarla, desaparece del panel');
+stopAllowed();
 ok(await waitFor(() => seen.students.get(alUid)?.name === 'Ana López'), 'el panel ve al alumno unirse');
 const again = await al.joinExam(exam.code, 'Otro nombre');
 ok(again.name === 'Ana López' && again.num === 1, 'unirse otra vez desde el mismo navegador no duplica ni cambia el número');
@@ -122,7 +136,7 @@ const copy = await prof.duplicateExam(exam.id, 'Copia smoke');
 const copyQuiz = await prof.getQuiz(copy.id);
 let copyMeta = null;
 const stopCopy = prof.watchMeta(copy.id, (m) => { copyMeta = m; });
-ok(await waitFor(() => copyMeta?.showGrade === true && copyMeta.shuffle === true && copyMeta.showSolutions === true),
+ok(await waitFor(() => copyMeta?.showGrade === true && copyMeta.shuffle === true && copyMeta.showSolutions === true && copyMeta.blockExtensions === true),
   'duplicar copia también «mezclar», «mostrar la nota» y «mostrar la corrección»');
 stopCopy();
 ok(copy.code !== exam.code && copyQuiz.questions.length === 3 && copyQuiz.key[2].gaps.length === 2, 'duplicar copia configuración y preguntas con otro código');

@@ -130,11 +130,17 @@ export function reasonText(reason) {
   return t(`reason.${reason}`);
 }
 
+/** Marca de «navegador controlado por un programa» (navigator.webdriver) en la lista de elementos ajenos. */
+export const WEBDRIVER = '[webdriver]';
+/** '<a> [webdriver]' -> texto para mostrar: los elementos tal cual, la marca traducida. */
+export const extLabel = (what) => String(what ?? '').split(' ').filter(Boolean)
+  .map((w) => (w === WEBDRIVER ? t('ext.webdriver') : w)).join(' · ');
+
 export function eventText(e) {
   switch (e.type) {
     case 'away_start': return t('ev.away_start', { reason: reasonText(e.reason) });
     case 'away_end': return t('ev.away_end', { dur: fmtDur(e.durationMs ?? 0) });
-    case 'foreign_element': return t('ev.foreign_element', { what: e.what || '?' });
+    case 'foreign_element': return t('ev.foreign_element', { what: extLabel(e.what) || '?' });
     default: return t(`ev.${e.type}`);
   }
 }

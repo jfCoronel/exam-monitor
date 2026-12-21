@@ -1,4 +1,4 @@
-import { $, esc, fmtClock, fmtDur, fmtTime, fmtHM, eventTime, isInfraction, isNotable, eventText, reasonText, mountFooter,
+import { $, esc, fmtClock, fmtDur, fmtTime, fmtHM, eventTime, isInfraction, isNotable, eventText, reasonText, mountFooter, extLabel,
   GRACE_MS, examEndsAt, examClosesAt, studentLabel, fmtNum } from '../common.js';
 import { t, getLang, locale, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
@@ -23,6 +23,11 @@ let stopGrades = null;
 const grading = new Set();              // alumnos cuya nota se está guardando (o falló: no se reintenta)
 /** id -> { id, name, num, joinedAt, online, entered, away: {since, reason}|null, events: [] (orden cronológico) } */
 const students = new Map();
+let extMap = {};    // extensiones que ve cada alumno antes de entrar: { uid: '<a> <b>' }
+let allowMap = {};  // a quién se le deja entrar con ellas: { uid: true }
+/** Tiene una extensión metida en la página y aún no ha entrado. */
+const extWaiting = (s) => (extMap[s.id] && !s.entered && exam?.status !== 'finished' && !s.submittedAt ? extMap[s.id] : null);
+const extBlocked = (s) => !!extWaiting(s) && exam?.blockExtensions === true && !allowMap[s.id];
 
 function showState(state) {
   $('#loading').hidden = state !== 'loading';
@@ -81,6 +86,8 @@ be.onUser((user) => {
     student(s) { upsertStudent(s); renderAll(); },
     presence(id, online) { const s = students.get(id); if (s) { s.online = online; renderAll(); } },
     event(ev) { applyEvent(ev); renderAll(); },
+    extensions(m) { extMap = m; renderAll(); },
+    extAllowed(m) { allowMap = m; renderAll(); },
     error() { stopWatch?.(); stopWatch = null; showState('no-access'); },
   });
 });
@@ -142,6 +149,7 @@ function renderHeader() {
     t('panel.metaTools', { count: exam.tools.length }),
     quiz.questions.length ? t('panel.metaQuestions', { count: quiz.questions.length }) : null,
     exam.toleranceMs ? t('panel.metaTolerance', { dur: fmtDur(exam.toleranceMs) }) : null,
+    exam.blockExtensions === true ? t('panel.metaBlockExt') : null,
   ].filter(Boolean).join(', ');
 
   $('#btn-start').hidden = exam.status !== 'waiting';
@@ -203,6 +211,7 @@ $('#btn-edit').addEventListener('click', () => {
   if (![...sel.options].some((o) => o.value === sec)) sel.add(new Option(fmtDur(exam.toleranceMs), sec));
   sel.value = sec;
   $('#e-alert').value = exam.alertText;
+  $('#e-block-ext').checked = exam.blockExtensions === true;
   $('#edit-error').hidden = true;
   editDialog.showModal();
 });
@@ -222,6 +231,7 @@ $('#edit-form').addEventListener('submit', async (e) => {
       name, durationMin,
       toleranceMs: Number($('#e-tolerance').value) * 1000,
       alertText: $('#e-alert').value.trim().slice(0, 300) || t('create.alertDefault'),
+      blockExtensions: $('#e-block-ext').checked,
     });
     editDialog.close();
   } catch (err) {
@@ -376,7 +386,7 @@ const FILTERS = {
   all: () => true,
   // Lo que pide que el profesor se acerque: fuera, sin conexión, sin entrar o con alguna incidencia.
   attention: (x) => !x.s.submittedAt && (FILTERS.away(x) || FILTERS.offline(x) || FILTERS.notEntered(x) || FILTERS.flagged(x) ||
-    x.sum.foreign.length > 0),
+    x.sum.foreign.length > 0 || !!extWaiting(x.s)),
   away: ({ s }) => !s.submittedAt && !!s.away && exam?.status !== 'finished',
   // También quien está fuera ahora más de la tolerancia, aunque la incidencia no se registra hasta que vuelve.
   flagged: ({ sum }) => sum.infractions > 0 || sum.cls === 'st-away',
@@ -488,28 +498,28 @@ function sortedResults() {
 function renderResults() {
   const rows = sortedResults();
   const n = (r) => rows.filter(r).length;
-  $('#res-summary').textContent = [
+  setText($('#res-summary'), [
     t('res.sumStudents', { count: rows.length }),
     ...[['res.sumSubmitted', n((r) => r.result === 'submitted')], ['res.sumNotSubmitted', n((r) => r.result === 'notSubmitted')],
       ['res.sumNotStarted', n((r) => r.result === 'notStarted')], ['res.sumFlagged', n((r) => r.infractions > 0)]]
       .filter(([, count]) => count).map(([k, count]) => t(k, { count })),
-  ].join(' · ');
-  $('#res-legend').innerHTML = ['res.legInExam', 'res.legAway', 'res.legExits', 'res.legInfractions', 'res.legDisconnects', 'res.legHow']
-    .map((k) => `<li>${esc(t(k, { tol: fmtDur(exam.toleranceMs || 0) }))}</li>`).join('');
-  $('#res-head').innerHTML = cols().map((c) => `
+  ].join(' · '));
+  setHtml($('#res-legend'), ['res.legInExam', 'res.legAway', 'res.legExits', 'res.legInfractions', 'res.legDisconnects', 'res.legHow']
+    .map((k) => `<li>${esc(t(k, { tol: fmtDur(exam.toleranceMs || 0) }))}</li>`).join(''));
+  setHtml($('#res-head'), cols().map((c) => `
     <th class="${c.kind === 'text' || c.kind === 'result' ? '' : 'n'}"${c.key === sortKey ? ` aria-sort="${sortDir > 0 ? 'ascending' : 'descending'}"` : ''}>
       <button data-sort="${c.key}">${esc(t(c.label))}${c.key === sortKey ? (sortDir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('')
-    + (answers && quiz.questions.length ? `<th><span class="sr-only">${esc(t('rv.open'))}</span></th>` : '');
+    + (answers && quiz.questions.length ? `<th><span class="sr-only">${esc(t('rv.open'))}</span></th>` : ''));
   const cls = (c, r) => {
     if (c.kind === 'result') return { submitted: 'ok', notSubmitted: 'warn', notStarted: '' }[r.result];
     if (c.key === 'infractions' && r.infractions) return 'n bad';
     if (colValue(c, r) === 0 && c.key !== 'num') return 'n zero'; // los ceros, en gris: se ve antes quién tiene algo
     return c.kind === 'text' ? '' : 'n';
   };
-  $('#res-body').innerHTML = rows.map((r) => `
+  setHtml($('#res-body'), rows.map((r) => `
     <tr data-id="${esc(r.s.id)}" aria-selected="${r.s.id === selectedId}">
       ${cols().map((c) => `<td class="${cls(c, r)}">${esc(showValue(c, colValue(c, r)))}</td>`).join('')}
-      ${r.grade ? `<td><button type="button" class="btn-quiet small" data-review="${esc(r.s.id)}">${esc(t('rv.open'))}</button></td>` : ''}</tr>`).join('');
+      ${r.grade ? `<td><button type="button" class="btn-quiet small" data-review="${esc(r.s.id)}">${esc(t('rv.open'))}</button></td>` : ''}</tr>`).join(''));
   $('#btn-review-all').hidden = !(answers && quiz.questions.length);
 }
 
@@ -564,6 +574,37 @@ $('#btn-csv-results').addEventListener('click', () => {
 });
 
 // ---------- Render ----------
+// ---------- Actualizar solo lo que cambia ----------
+// El panel se repinta con cada evento y cada segundo mientras alguien está fuera. Si se rehiciera todo con innerHTML,
+// el foco del teclado, la posición del lector de pantalla y la selección de texto se perderían a cada momento:
+// cada nodo se toca solo si su contenido ha cambiado, y las tarjetas son elementos fijos por alumno.
+const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+function setHtml(el, html) {
+  if (el._html === html) return;
+  el._html = html;
+  el.innerHTML = html;
+}
+const cardEls = new Map(); // id del alumno -> su <button class="card">
+/** Deja en #grid estas tarjetas ({ id, cls, pressed, html }), en este orden, moviendo y tocando lo mínimo. */
+function syncCards(cards) {
+  const grid = $('#grid');
+  const keep = new Set(cards.map((c) => c.id));
+  for (const [id, el] of cardEls) if (!keep.has(id)) { el.remove(); cardEls.delete(id); }
+  cards.forEach((c, i) => {
+    let el = cardEls.get(c.id);
+    if (!el) {
+      el = document.createElement('button');
+      el.dataset.id = c.id;
+      cardEls.set(c.id, el);
+    }
+    const cls = `card ${c.cls}`.trim();
+    if (el.className !== cls) el.className = cls;
+    if (el.getAttribute('aria-pressed') !== String(c.pressed)) el.setAttribute('aria-pressed', String(c.pressed));
+    setHtml(el, c.html);
+    if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null);
+  });
+}
+
 function renderAll() {
   if (!exam) return;
   syncGrades(); // llega una entrega (o el cuestionario): su nota, si el examen la muestra
@@ -576,12 +617,12 @@ function renderAll() {
   const list = [...students.values()].map((s) => ({ s, sum: summarize(s) }));
   const count = (f) => list.filter(FILTERS[f]).length;
 
-  $('#c-joined').textContent = list.length;
-  $('#c-in').textContent = count('in');
-  $('#c-away').textContent = count('away');
-  $('#c-off').textContent = count('offline');
-  $('#c-done').textContent = count('done');
-  $('#c-flag').textContent = count('flagged');
+  setText($('#c-joined'), String(list.length));
+  setText($('#c-in'), String(count('in')));
+  setText($('#c-away'), String(count('away')));
+  setText($('#c-off'), String(count('offline')));
+  setText($('#c-done'), String(count('done')));
+  setText($('#c-flag'), String(count('flagged')));
   for (const opt of $('#filter').options) {
     const text = t('common.withCount', { label: t(`panel.f.${opt.value}`), count: count(opt.value) });
     if (opt.textContent !== text) opt.textContent = text; // solo si cambia: no molestar con el desplegable abierto
@@ -604,33 +645,32 @@ function renderAll() {
   const dupOf = new Map(dups.flatMap((g) => g.map((s) => [s.id, g])));
   const nums = (g) => g.map((s) => s.num).filter(Boolean).sort((a, b) => a - b).join(', ');
   $('#dup-names').hidden = !dups.length;
-  $('#dup-names').textContent = dups.length
+  setText($('#dup-names'), dups.length
     ? t('panel.dupNames', { count: dups.length, list: dups.map((g) => `${g[0].name} (${t('panel.dupNums', { nums: nums(g) })})`).join(' · ') })
-    : '';
+    : '');
 
   const filter = $('#filter').value;
   const shown = list.filter(FILTERS[filter]);
   $('#grid-empty').hidden = list.length > 0;
   $('#grid-none').hidden = !list.length || shown.length > 0;
-  $('#grid-none').textContent = t('panel.noneInFilter', { filter: t(`panel.f.${filter}`) });
-  $('#grid').innerHTML = shown.map(({ s, sum }) => `
-    <button class="card ${sum.cls}" data-id="${esc(s.id)}" aria-pressed="${s.id === selectedId}">
+  setText($('#grid-none'), t('panel.noneInFilter', { filter: t(`panel.f.${filter}`) }));
+  syncCards(shown.map(({ s, sum }) => ({ id: s.id, cls: sum.cls, pressed: s.id === selectedId, html: `
       <span class="c-name">${s.num ? `<span class="c-num">${s.num}</span>` : ''}${esc(s.name)}</span>
       <span class="c-line"><span class="pill ${sum.pill}">${esc(sum.label)}</span>
         ${sum.infractions ? `<span class="flags">${esc(t('panel.infractionsShort', { count: sum.infractions }))}</span>` : ''}</span>
       ${sum.awayMs ? `<span class="c-line"><span>${esc(t('panel.awayTotal'))}</span><span>${fmtDur(sum.awayMs)}</span></span>` : ''}
-      ${sum.foreign.length ? `<span class="c-line small c-warn">${esc(t('panel.foreignCard', { what: sum.foreign.join(' ') }))}</span>` : ''}
+      ${extWaiting(s) ? `<span class="c-line small c-warn">${esc(t('panel.extWaiting', { what: extLabel(extWaiting(s)) }))} · ${esc(t(extBlocked(s) ? 'panel.extBlocked' : exam.blockExtensions === true ? 'panel.extAllowed' : 'panel.extNotBlocked'))}</span>` : ''}
+      ${sum.foreign.length ? `<span class="c-line small c-warn">${esc(t('panel.foreignCard', { what: extLabel(sum.foreign.join(' ')) }))}</span>` : ''}
       ${dupOf.has(s.id) ? `<span class="c-line small c-warn">${esc(t('panel.dupCard', { nums: nums(dupOf.get(s.id).filter((x) => x !== s)) }))}</span>` : ''}
-      ${s.quizSubmittedAt && !s.submittedAt ? `<span class="c-line small">${esc(t('panel.quizSubmitted', { time: fmtTime(s.quizSubmittedAt) }))}</span>` : ''}
-    </button>`).join('');
+      ${s.quizSubmittedAt && !s.submittedAt ? `<span class="c-line small">${esc(t('panel.quizSubmitted', { time: fmtTime(s.quizSubmittedAt) }))}</span>` : ''}` })));
 
   const items = feed();
   $('#feed-empty').hidden = items.length > 0;
-  $('#log-title').textContent = t('common.withCount', { label: t('panel.feed'), count: items.length });
-  $('#feed').innerHTML = items.map((e) => `
+  setText($('#log-title'), t('common.withCount', { label: t('panel.feed'), count: items.length }));
+  setHtml($('#feed'), items.map((e) => `
     <li><time>${fmtTime(eventTime(e))}</time>
       <span><button data-id="${esc(e.studentId)}">${esc(students.has(e.studentId) ? studentLabel(students.get(e.studentId)) : '?')}</button>
-      <span class="${isInfraction(e, exam) ? 'inf' : 'soft'}">${esc(eventText(e))}</span></span></li>`).join('');
+      <span class="${isInfraction(e, exam) ? 'inf' : 'soft'}">${esc(eventText(e))}</span></span></li>`).join(''));
 
   renderStudent();
 }
@@ -641,15 +681,20 @@ function renderStudent() {
   $('#side-feed').hidden = !!s;
   if (!s) return;
   const sum = summarize(s);
-  $('#log-title').textContent = t('panel.studentLog', { name: studentLabel(s) });
-  $('#s-summary').textContent = t('panel.studentSummary', {
+  $('#s-ext').hidden = !extBlocked(s);
+  if (extBlocked(s)) setText($('#s-ext-text'), t('panel.extAsk', { what: extLabel(extWaiting(s)) }));
+  setText($('#log-title'), t('panel.studentLog', { name: studentLabel(s) }));
+  setText($('#s-summary'), t('panel.studentSummary', {
     time: fmtTime(s.joinedAt), count: sum.infractions, dur: fmtDur(sum.awayMs), state: sum.label.toLowerCase(),
-  });
-  $('#s-log').innerHTML = [...s.events].reverse().map((e) => `
+  }));
+  setHtml($('#s-log'), [...s.events].reverse().map((e) => `
     <li><time>${fmtTime(eventTime(e))}</time>
       <span class="${isInfraction(e, exam) ? 'inf' : isNotable(e, exam) ? 'soft' : ''}">${esc(eventText(e))}</span></li>`).join('')
-    || `<li><span></span><span class="muted">${esc(t('panel.noEvents'))}</span></li>`;
+    || `<li><span></span><span class="muted">${esc(t('panel.noEvents'))}</span></li>`);
 }
+
+// Dejar entrar con extensiones a un alumno que no puede desactivarlas (meta.blockExtensions).
+$('#btn-allow-ext').addEventListener('click', () => { if (selectedId) run(() => be.allowExtensions(exam.id, selectedId)); });
 
 // Pulsar una tarjeta (o un nombre del registro) abre abajo el registro de ese alumno; otra vez, lo cierra.
 document.addEventListener('click', (e) => {

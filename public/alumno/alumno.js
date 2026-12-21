@@ -1,4 +1,4 @@
-import { $, esc, uid, fmtClock, fmtDur, fmtTime, fmtGrade, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel, toolUrlFor, isGoogleForm, prepareFormFrame } from '../common.js';
+import { $, esc, uid, fmtClock, fmtDur, fmtTime, fmtGrade, mountFooter, GRACE_MS, examEndsAt, examClosesAt, studentLabel, toolUrlFor, isGoogleForm, prepareFormFrame, extLabel, WEBDRIVER } from '../common.js';
 import { t, mountLangSwitch } from '../i18n/index.js';
 import { createBackend } from '../backend.js';
 import { mountQuizView } from './quiz-view.js';
@@ -30,6 +30,9 @@ let quizQuestions = [];
 let stopQuiz = null;      // suscripciones a preguntas y respuestas propias
 let myGrade = null;       // nota del cuestionario, si el examen la muestra (la calcula el panel)
 let stopGrade = null;
+let extAllowed = false;   // el profesor le deja entrar con extensiones (meta.blockExtensions)
+let stopExtAllowed = null;
+let reportedExt;          // lo último que se ha contado al panel ('' = nada; undefined = aún no)
 const QUIZ_KEY = '__preguntas'; // clave de la pestaña de preguntas (las de herramientas son URLs)
 
 function readJSON(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
@@ -101,11 +104,22 @@ function render() {
  * Las de panel lateral no se ven hasta que se usan; por eso la norma lo dice también.
  */
 function renderWaitExtensions() {
-  const list = $('#view-wait').hidden ? [] : [...new Set(foreignEls().map(describeEl))];
-  const box = $('#wait-ext');
-  box.hidden = !list.length;
-  const text = list.length ? t('wait.extensions', { count: list.length, list: list.join(' ') }) : '';
+  const inWait = !$('#view-wait').hidden && !!session && !!exam;
+  const list = inWait ? foreignList() : [];
+  const what = list.join(' ');
+  // En la espera aún no hay eventos: se le cuenta al panel aparte lo que hay ahora (o que ya no hay nada).
+  if (inWait && what !== reportedExt) {
+    reportedExt = what;
+    be.reportExtensions(session.examId, what || null).catch(() => { reportedExt = undefined; });
+  }
+  // Con meta.blockExtensions no puede entrar hasta que la desactive o el profesor le deje.
+  const blocked = list.length > 0 && exam?.blockExtensions === true && !extAllowed;
+  $('#wait-ext').hidden = !list.length;
+  const key = blocked ? 'wait.extensionsBlocked' : extAllowed && exam?.blockExtensions === true ? 'wait.extensionsAllowed' : 'wait.extensions';
+  const text = list.length ? t(key, { count: list.length, list: extLabel(what) }) : '';
   if ($('#wait-ext-text').textContent !== text) $('#wait-ext-text').textContent = text;
+  $('#wait-ext-ask').hidden = !blocked;
+  $('#btn-enter').disabled = blocked;
 }
 setInterval(renderWaitExtensions, 1000);
 $('#btn-ext-reload').addEventListener('click', () => location.reload());
@@ -195,6 +209,7 @@ function startSession() {
     if (exam.status === 'active' && entered) syncTools();
     render();
   }, (err) => { if (err.code === 'permission') resetSession(); });
+  stopExtAllowed = be.watchExtAllowed(session.examId, (v) => { extAllowed = v; renderWaitExtensions(); });
   stopMyEvents = be.watchMyEvents(session.examId, (evs) => {
     myEvents = evs;
     if (exam) render();
@@ -232,6 +247,7 @@ function stopSession() {
   if (quizView) { $('#quiz-pane')?.remove(); quizView = null; }
   stopMeta?.(); stopMeta = null;
   stopMyEvents?.(); stopMyEvents = null; myEvents = {};
+  stopExtAllowed?.(); stopExtAllowed = null; extAllowed = false; reportedExt = undefined;
   presence?.stop(); presence = null;
 }
 
@@ -274,6 +290,7 @@ function resetSession() {
 
 // ---------- Entrar al examen ----------
 $('#btn-enter').addEventListener('click', async () => {
+  if ($('#btn-enter').disabled) return; // extensión en la página (ver renderWaitExtensions)
   await goFullscreen();
   entered = true;
   localStorage.setItem(enteredKey(), '1');
@@ -500,10 +517,15 @@ function isForeignEl(el) {
   return !BENIGN.test(`${el.tagName} ${el.id} ${foreignClass(el)} ${[...el.attributes].map((a) => a.name).join(' ')}`);
 }
 const foreignEls = () => [...document.documentElement.children, ...(document.body?.children || [])].filter(isForeignEl);
+/**
+ * Lo ajeno, descrito: los elementos de extensiones y, si un programa controla el navegador (Playwright, Selenium,
+ * agentes de IA que lo manejan), WEBDRIVER. navigator.webdriver no lo ve si el agente se conecta a un Chrome normal
+ * abierto con depuración remota.
+ */
+const foreignList = () => [...new Set([...(navigator.webdriver === true ? [WEBDRIVER] : []), ...foreignEls().map(describeEl)])];
 function checkForeign() {
-  for (const el of foreignEls()) {
+  for (const what of foreignList()) {
     if (foreignSeen.size >= MAX_FOREIGN) break;
-    const what = describeEl(el);
     if (foreignSeen.has(what)) continue;
     foreignSeen.add(what);
     sendEvent('foreign_element', { what });

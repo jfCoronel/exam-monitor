@@ -66,12 +66,14 @@ Todas las rutas son **relativas** (la app funciona en un dominio propio, en un s
 ```
 /codes/{code}                      { examId, ownerUid }        solo exámenes no finalizados
 /exams/{examId}/meta               { name, durationMin, mode, tools[], toleranceMs, alertText,
-                                     status, code, ownerUid, createdAt, startedAt?, endedAt?, shuffle?, showGrade?, showSolutions? }
+                                     status, code, ownerUid, createdAt, startedAt?, endedAt?, shuffle?, showGrade?, showSolutions?, blockExtensions? }
 /exams/{examId}/questions/{i}      { type: num|mc|gap, text, points, unit?, vars?[], options?[] }
 /exams/{examId}/key/{i}            num { formula, tol } · mc { correct } · gap { tol, gaps[] }   profesor (alumno: ver showSolutions)
 /exams/{examId}/answers/{uid}/{i}  número (num, mc) | { hueco: texto } (gap)
 /exams/{examId}/quizSubmitted/{uid} ts                         entregó las preguntas (una sola vez)
 /exams/{examId}/grades/{uid}       { score, total }            nota que ve el alumno (la escribe el panel)
+/exams/{examId}/extensions/{uid}   '<a> <b>'                   extensiones en la página antes de entrar (las escribe el alumno)
+/exams/{examId}/extAllowed/{uid}   true                        «Dejar entrar» con extensiones (profesor; el alumno lee la suya)
 /exams/{examId}/lastNum            n                           último número de orden asignado
 /exams/{examId}/students/{uid}     { name, code, num, joinedAt }   num = número de orden (1, 2, 3…)
 /exams/{examId}/presence/{uid}     { online, changedAt }       onDisconnect() lo pone a false
@@ -201,6 +203,10 @@ No entregó (examen cerrado sin «Terminar») · Sin conexión · Fuera Ns · in
 Fuera Ns (dentro de la tolerancia, ámbar) · En el examen · Sin empezar (unido, examen en marcha, sin `exam_enter`) ·
 En la sala de espera. «Con incidencias» no es una situación sino un filtro sobre el historial.
 
+El panel se repinta con cada evento y cada segundo si alguien está fuera, pero solo toca lo que cambia (`setText`,
+`setHtml`, y `syncCards()`: una tarjeta fija por alumno, movida solo si cambia el orden), para no perder el foco del
+teclado ni la posición del lector de pantalla.
+
 Nombres repetidos (comparados con `normText()`: sin mayúsculas, tildes ni espacios de más): recuadro ámbar sobre las
 tarjetas y una línea en cada una («Mismo nombre que el nº 3»). Puede ser un alumno unido dos veces o dos que se llaman
 igual; solo se avisa.
@@ -242,6 +248,15 @@ alumno ve un aviso breve. No cuentan scripts y estilos, ni gestores de contrase�
 panel: ámbar (no es incidencia), una línea en la tarjeta, filtro «Requieren atención» y columna «Elementos ajenos».
 En la sala de espera (`renderWaitExtensions()`) se le pide que desactive la extensión y recargue, sin registrar nada
 (las reglas solo aceptan eventos con el examen en marcha). Las de panel lateral no se ven hasta que se usan.
+Con `meta.blockExtensions` (casilla de «Datos generales», activada en los exámenes nuevos; solo en espera) el botón
+«Entrar» queda desactivado mientras haya una. El alumno cuenta las que ve en `/extensions/{uid}` (o lo borra); el panel
+lo muestra en su tarjeta y, al pulsarla, «Dejar entrar» escribe `/extAllowed/{uid}`. El bloqueo es del cliente: si la
+desactiva, entra y la vuelve a activar, queda registrada igual. Duplicar copia la opción.
+
+**Navegador automatizado**: si `navigator.webdriver` es `true` (Playwright, Selenium, agentes de IA que manejan el
+navegador), se trata como un elemento ajeno más con la marca `WEBDRIVER` (`'[webdriver]'`, common.js; `extLabel()` la
+traduce): aviso, bloqueo y registro. No lo ve si el agente se conecta a un Chrome normal abierto con depuración remota.
+En los tests de navegador, ocultarlo (`Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })`).
 No se ve lo que una extensión meta dentro de los iframes de las herramientas.
 
 El alumno ve en la barra su **tiempo fuera acumulado** («Fuera: 12 s»), también en el aviso al volver y en la
