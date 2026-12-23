@@ -278,6 +278,9 @@ Siguientes pasos al retomar:
 - [x] Ver también las soluciones, como ejercicio de clase: el alumno ve su hoja corregida solo con el examen finalizado
   (opción por examen, v0.8.6).
 - [ ] Más adelante: informe PDF del examen completo (punto 11) y varios supervisores (punto 12).
+- [ ] **Novedades visibles para los usuarios**: registro de cambios de cada versión publicada (página «Novedades»
+  enlazada desde el pie, junto a la versión; en español e inglés, en palabras del profesor, no técnicas). Empezar con
+  la v0.8.0 y añadir una entrada en cada publicación (añadirlo a la convención de subir versión en CLAUDE.md).
 
 ## Después de la v1.0
 
